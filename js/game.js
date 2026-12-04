@@ -286,7 +286,7 @@
     }
 
     updateToshi(dt, input) {
-      const t = this.toshi, mv = input.getMove();
+      const t = this.toshi; let mv = input.getMove();
       this.canHide = HIDE.includes(this.tileAt(t.x, t.y));
       this.nearShelf = null;
       let bestD = C.DISTRACT.interactRange * T;
@@ -311,14 +311,27 @@
 
       t.moving = false;
       t.running = false;
+      // light smoothing of the stick so a wobbly thumb doesn't jitter Toshi (≈40 ms)
+      const sk = 1 - Math.exp(-dt / 0.04);
+      if (mv.mag > 0.05) {
+        t.sx = t.sx == null ? mv.x : t.sx + (mv.x - t.sx) * sk;
+        t.sy = t.sy == null ? mv.y : t.sy + (mv.y - t.sy) * sk;
+        const d = Math.hypot(t.sx, t.sy) || 1; mv = { x: t.sx / d, y: t.sy / d, mag: mv.mag };
+      } else { t.sx = null; t.sy = null; }
       if (!t.hidden && mv.mag > 0.05) {
         const sp = C.TOSHI.speed * this.speedMul * Math.min(1, mv.mag);
+        const bx = t.x, by = t.y;
         this.moveToshi(mv.x * sp * dt, mv.y * sp * dt);
+        t.walkPhase = ((t.walkPhase || 0) + Math.hypot(t.x - bx, t.y - by) / TCB.TOSHI_SHEET.stride) % 1;
         t.moving = true;
         t.running = mv.mag > C.NOISE.runThreshold;
         if (Math.abs(mv.x) > 0.15) t.face = mv.x > 0 ? 1 : -1;
         // 8-way facing for the sprite: right, downRight, down, downLeft, left, upLeft, up, upRight
-        t.dir = ['right', 'downRight', 'down', 'downLeft', 'left', 'upLeft', 'up', 'upRight'][((Math.round(Math.atan2(mv.y, mv.x) / (Math.PI / 4)) % 8) + 8) % 8];
+        // (keeps the current direction until the stick is clearly in the next one: no flicker on a boundary)
+        const DIRS = ['right', 'downRight', 'down', 'downLeft', 'left', 'upLeft', 'up', 'upRight'];
+        const ang = Math.atan2(mv.y, mv.x), cur = DIRS.indexOf(t.dir);
+        const off = cur < 0 ? Infinity : Math.abs(((ang - cur * Math.PI / 4) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+        if (off > Math.PI / 8 + 0.17) t.dir = DIRS[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
         t.mag = Math.min(1, mv.mag);
       }
       if (this.mode.noise && t.running && !this.toshi.inVent) {      // Pro: running = footsteps
@@ -343,7 +356,10 @@
       if (this.state === 'won') return ['win', Art.toshiFrameAt('win', 0.9 - this.stateTimer, 1.5)];
       if (t.hidden) return t.hideT < Art.animLength('hideIn') ? ['hideIn', Art.toshiFrameAt('hideIn', t.hideT)] : ['hidden', Art.toshiFrameAt('hidden', t.hideT)];
       if (t.oneShot && !(t.moving && (t.oneShot === 'coin' || t.oneShot === 'hideOut'))) return [t.oneShot, Art.toshiFrameAt(t.oneShot, t.oneShotT)];
-      if (t.moving) return [t.dir, Art.toshiFrameAt(t.dir, this.anim, 0.6 + 0.6 * t.mag)];
+      if (t.moving) {                       // distinct walk poses, advanced by distance walked (feet don't slide or skip)
+        const cyc = TCB.TOSHI_SHEET.walkCycle;
+        return [t.dir, cyc[Math.floor(t.walkPhase * cyc.length) % cyc.length]];
+      }
       return ['idle', Art.toshiFrameAt('idle', this.anim)];
     }
 

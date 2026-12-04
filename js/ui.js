@@ -500,7 +500,7 @@ TCB.UI = {
     this.hudEl.classList.toggle('hidden', !on);
     document.getElementById('hud2').classList.toggle('hidden', !on);
     document.body.classList.toggle('playing', on);
-    if (!on) { this.hintEl.classList.add('hidden'); this._hud = {}; }
+    if (!on) { this.hintEl.classList.add('hidden'); this._hud = {}; this._btn = null; }
   },
 
   hud(game, save, index) {
@@ -524,9 +524,13 @@ TCB.UI = {
     }
     // contextual action buttons
     const hideReady = game.canHide || game.toshi.hidden, knockReady = !!game.nearShelf;
-    this.btnHide.classList.toggle('ready', hideReady);
-    this.btnHide.textContent = game.toshi.hidden ? 'UNHIDE' : 'HIDE';
-    this.btnKnock.classList.toggle('ready', knockReady);
+    const hideTxt = game.toshi.hidden ? 'UNHIDE' : 'HIDE';
+    if (this._btn !== hideReady + hideTxt + knockReady) {      // only touch the page when something changed
+      this._btn = hideReady + hideTxt + knockReady;
+      this.btnHide.classList.toggle('ready', hideReady);
+      this.btnHide.textContent = hideTxt;
+      this.btnKnock.classList.toggle('ready', knockReady);
+    }
   },
 
   clearHint() { clearTimeout(this._hintT); this.hintEl.classList.add('hidden'); },

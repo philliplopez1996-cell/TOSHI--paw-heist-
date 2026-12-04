@@ -43,6 +43,8 @@ TCB.ASSET_PATHS = {
    feet anchored at (128, 236). To replace the hero, keep this grid or edit the table. */
 TCB.TOSHI_SHEET = {
   frame: 256, anchorX: 128, anchorY: 236,
+  walkCycle: [0, 1, 3, 4],   // the walk rows hold 4 distinct poses (frames 2 and 5 repeat 1 and 4)
+  stride: 46,                // world units walked per full walk cycle (a tile is 32)
   drawSize: 70,          // world units the 256px frame is drawn at (a tile is 32) -> cat ~1.35 tiles tall
   anims: {               // v2 sheet: 15 moves x 6 frames
     idle:      { row: 0,  frames: 6, fps: 8,  loop: true },   // breathe, tail flick, blink

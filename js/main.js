@@ -64,7 +64,11 @@
           this.game.update(dt, TCB.Input);
           if (this.state === 'playing') TCB.UI.hud(this.game, this.save, this.levelIndex);
         }
-        if (this.game) this.game.topPad = TCB.UI.hudEl.offsetHeight || C.HUD_HEIGHT;
+        if (this.game) {                                       // measuring the HUD forces a page layout: twice a second is plenty
+          this.hudMeasureT = (this.hudMeasureT || 0) - dt;
+          if (this.hudMeasureT <= 0 || !this.hudH) { this.hudMeasureT = 0.5; this.hudH = TCB.UI.hudEl.offsetHeight || C.HUD_HEIGHT; }
+          this.game.topPad = this.hudH;
+        }
         if (this.game && this.state === 'playing') {          // music gets tense while guards are onto Toshi
           const g = this.game, danger = g.alarmT > 0 || g.dogs.some(d => d.stun <= 0 && (d.seeing || d.suspicion >= C.DETECT.investigateAt));
           this.dangerHold = danger ? 2.5 : Math.max(0, (this.dangerHold || 0) - dt);
