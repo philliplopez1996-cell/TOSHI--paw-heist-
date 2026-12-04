@@ -65,10 +65,17 @@
           if (this.state === 'playing') TCB.UI.hud(this.game, this.save, this.levelIndex);
         }
         if (this.game) this.game.topPad = TCB.UI.hudEl.offsetHeight || C.HUD_HEIGHT;
+        if (this.game && this.state === 'playing') {          // music gets tense while guards are onto Toshi
+          const g = this.game, danger = g.alarmT > 0 || g.dogs.some(d => d.stun <= 0 && (d.seeing || d.suspicion >= C.DETECT.investigateAt));
+          this.dangerHold = danger ? 2.5 : Math.max(0, (this.dangerHold || 0) - dt);
+          TCB.Music.setIntensity(this.dangerHold > 0 ? 2 : 1);
+        } else TCB.Music.setIntensity(this.state === 'paused' ? 0 : 1);
         if (this.game) this.game.draw(this.ctx, this.vw, this.vh, this.state === 'playing' ? dt : 0);
         else this.drawBackdrop(t, dt);      // game ended this frame (e.g. game over)
       } else {
         this.drawBackdrop(t, dt);
+        TCB.Music.setIntensity(0);                            // menus: mellow version
+        this.dangerHold = 0;
       }
       TCB.UI.animate(t);
       TCB.Input.endFrame();
