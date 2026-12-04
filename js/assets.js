@@ -1,0 +1,417 @@
+/* =========================================================================
+   ART REGISTRY  —  swap placeholder shapes for your own art here
+   -------------------------------------------------------------------------
+   1. Drop a PNG into assets/sprites/ or assets/tiles/
+   2. Put its path in TCB.ASSET_PATHS below (leave null to keep the placeholder)
+   3. Reload. If an image fails to load, the placeholder is used instead.
+
+   Sprites are drawn CENTRED on the character and flipped horizontally when
+   the character faces left, so draw them FACING RIGHT.
+   Tiles are drawn to fill exactly one tile square.
+   ========================================================================= */
+TCB.ASSET_PATHS = {
+  // ---- animated hero sprite sheet (takes priority over the single `toshi` image)
+  toshiSheet: 'assets/sprites/toshi-sheet.png',
+
+  // ---- sprites (square PNG, ~128x128, facing right, transparent background)
+  toshi:   null,   // e.g. 'assets/sprites/toshi.png'
+  dog:     null,   // Dog Syndicate guard
+  bossDog: null,   // Big Dog (level 5)
+  coin:    null,   // Toshi coin
+  hat:     null,   // outfit overlays, same size/position as toshi.png
+  mask:    null,
+  collar:  null,
+  vase:    null,   // the breakable on top of shelves
+
+  // ---- home screen images (any size PNG/JPG; leave null for the built-in look)
+  titleScreen:   'assets/ui/title-screen.jpg',
+  titleToshiSheet: null, // Toshi blink + tail wiggle frames for the title portrait (see TCB.TITLE_TOSHI)   // Coach's full title screen art; its buttons become tappable (see UI.TITLE_HOTSPOTS)
+  titleLogo:     null,   // the TOSHI wordmark, e.g. 'assets/ui/toshi-logo.png' (transparent PNG, wide)
+  titlePortrait: null,   // round portrait of Toshi, e.g. 'assets/ui/toshi-portrait.png' (square)
+
+  // ---- tiles (square PNG, 64x64)
+  floor:   null,
+  wall:    null,
+  vent:    null,
+  box:     null,   // hide spot
+  table:   null,   // hide spot
+  shelf:   null,
+  exit:    null,
+};
+
+/* Layout of assets/sprites/toshi-sheet.png: 256x256 frames, one animation per row,
+   feet anchored at (128, 236). To replace the hero, keep this grid or edit the table. */
+TCB.TOSHI_SHEET = {
+  frame: 256, anchorX: 128, anchorY: 236,
+  drawSize: 70,          // world units the 256px frame is drawn at (a tile is 32) -> cat ~1.35 tiles tall
+  anims: {               // v2 sheet: 15 moves x 6 frames
+    idle:      { row: 0,  frames: 6, fps: 8,  loop: true },   // breathe, tail flick, blink
+    down:      { row: 1,  frames: 6, fps: 12, loop: true },   // sneak toward camera
+    up:        { row: 2,  frames: 6, fps: 12, loop: true },   // sneak away (back view)
+    left:      { row: 3,  frames: 6, fps: 12, loop: true },
+    right:     { row: 4,  frames: 6, fps: 12, loop: true },
+    downLeft:  { row: 5,  frames: 6, fps: 12, loop: true },
+    downRight: { row: 6,  frames: 6, fps: 12, loop: true },
+    upLeft:    { row: 7,  frames: 6, fps: 12, loop: true },
+    upRight:   { row: 8,  frames: 6, fps: 12, loop: true },
+    hideIn:    { row: 9,  from: 0, frames: 2, fps: 8 },        // step into the crate
+    hidden:    { row: 9,  from: 2, frames: 2, fps: 1.5, loop: true }, // eyes peeking, blink
+    hideOut:   { row: 9,  from: 4, frames: 2, fps: 8 },        // pop out
+    knock:     { row: 10, frames: 6, fps: 12 },                // raise, wind-up, swing, hit, recover, settle
+    coin:      { row: 11, frames: 6, fps: 10 },                // crouch, rise, pounce, snatch, happy, hop
+    spotted:   { row: 12, frames: 6, fps: 10 },                // "!" jump, land, puffed shake
+    caught:    { row: 13, frames: 6, fps: 8 },                 // dizzy sway, sink, sad slump (holds last frame)
+    win:       { row: 14, frames: 6, fps: 8 },                 // smug wave, crouch, jump, land
+  },
+};
+
+/* Title-screen Toshi animation (blink + tail wiggle), drawn over the round portrait of the title image.
+   Frames are read left-to-right, top-to-bottom from titleToshiSheet. Fill this in when the sheet arrives. */
+TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
+
+(function () {
+  const TAU = Math.PI * 2;
+
+  /* --- small drawing helpers ------------------------------------------- */
+  function rr(ctx, x, y, w, h, r) { // rounded rectangle path
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
+  function ellipse(ctx, x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); }
+
+  /* --- Base-blue palette (from the restyle sheet) ---------------------- */
+  const PAL = {
+    floorA: '#0A47D6', floorB: '#0C4FE6', paw: '#3F7DFF',
+    wallTop: '#A9DFFF', wallHatch: '#8CCDF5', wallFront: '#4E9CE8', outline: '#0F1627',
+    orange: '#FB8308', coin: '#FFC933', exit: '#18C97A', laser: '#FF2D45', wood: '#8B5A2B', woodDark: '#6B4320',
+  };
+  const hash = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0);
+  function pawPrint(ctx, x, y, r, color) {
+    ctx.fillStyle = color;
+    ellipse(ctx, x, y + r * 0.35, r * 0.55, r * 0.45); ctx.fill();
+    [[-0.62, -0.25], [-0.22, -0.62], [0.22, -0.62], [0.62, -0.25]].forEach(([dx, dy]) => { ellipse(ctx, x + dx * r, y + dy * r, r * 0.22, r * 0.27); ctx.fill(); });
+  }
+  function fishbone(ctx, x, y, w, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.moveTo(x - w / 2, y); ctx.lineTo(x + w / 2, y);
+    for (let i = -1; i <= 1; i++) { ctx.moveTo(x + i * w / 5, y - w / 6); ctx.lineTo(x + i * w / 5, y + w / 6); }
+    ctx.moveTo(x - w / 2, y); ctx.lineTo(x - w / 2 - w / 8, y - w / 7); ctx.moveTo(x - w / 2, y); ctx.lineTo(x - w / 2 - w / 8, y + w / 7);
+    ctx.stroke();
+  }
+  function ears(ctx, x, y, w, h, fill, up = true) {   // two little cat ears along an edge
+    const d = up ? -1 : 1;
+    ctx.fillStyle = fill; ctx.strokeStyle = PAL.outline; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+    [x + w * 0.18, x + w * 0.62].forEach(ex => {
+      ctx.beginPath(); ctx.moveTo(ex, y); ctx.lineTo(ex + w * 0.1, y + d * h); ctx.lineTo(ex + w * 0.2, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+  }
+
+  /* --- placeholder TILE painters: (ctx, px, py, size, info) -------------
+     info: tx, ty, openBelow, vertical, and oN/oS/oE/oW (neighbour is open floor) */
+  const tiles = {};
+  tiles.floor = (ctx, px, py, s, info) => {
+    ctx.fillStyle = ((info.tx + info.ty) & 1) ? PAL.floorB : PAL.floorA;
+    ctx.fillRect(px, py, s, s);
+    const h = hash(info.tx, info.ty);
+    if (h % 6 === 0) pawPrint(ctx, px + s * (0.35 + (h % 5) * 0.06), py + s * 0.5, s * 0.16, 'rgba(63,125,255,0.75)');
+    else if (h % 13 === 4) fishbone(ctx, px + s / 2, py + s / 2, s * 0.5, 'rgba(63,125,255,0.7)');
+  };
+  tiles.wall = (ctx, px, py, s, info) => {
+    ctx.fillStyle = PAL.wallTop; ctx.fillRect(px, py, s, s);
+    const h = hash(info.tx, info.ty);
+    if (h % 3 === 0) {                                   // light hatching ///
+      ctx.strokeStyle = PAL.wallHatch; ctx.lineWidth = 1.4;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(px + s * (0.3 + i * 0.12), py + s * 0.62); ctx.lineTo(px + s * (0.38 + i * 0.12), py + s * 0.38); ctx.stroke(); }
+    }
+    if (info.openBelow) {                                // front face toward the camera
+      ctx.fillStyle = PAL.wallFront; ctx.fillRect(px, py + s * 0.7, s, s * 0.3);
+      ctx.fillStyle = PAL.outline; ctx.fillRect(px, py + s * 0.7 - 1, s, 1.5);
+    }
+    ctx.fillStyle = PAL.outline;                         // outline only where the wall meets floor
+    if (info.oN) ctx.fillRect(px, py, s, 2);
+    if (info.oS) ctx.fillRect(px, py + s - 2, s, 2);
+    if (info.oW) ctx.fillRect(px, py, 2, s);
+    if (info.oE) ctx.fillRect(px + s - 2, py, 2, s);
+    if (info.oS && info.oE && info.oW && !info.oN) ears(ctx, px + s * 0.1, py + s * 0.7, s * 0.8, s * 0.22, PAL.wallTop, true); // wall end = cat ears
+  };
+  tiles.vent = (ctx, px, py, s, info) => {               // "cat flap"
+    tiles.wall(ctx, px, py, s, info);
+    ctx.fillStyle = '#DDF2FF'; rr(ctx, px + 4, py + 6, s - 8, s - 10, 4); ctx.fill();
+    ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = PAL.outline; rr(ctx, px + 8, py + 10, s - 16, s - 18, 2); ctx.fill();
+    ctx.strokeStyle = '#7FC3F5'; ctx.lineWidth = 1.8;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath();
+      if (info.vertical) { const y = py + 10 + i * (s - 18) / 4; ctx.moveTo(px + 10, y); ctx.lineTo(px + s - 10, y); }
+      else { const x = px + 8 + i * (s - 16) / 4; ctx.moveTo(x, py + 12); ctx.lineTo(x, py + s - 10); }
+      ctx.stroke();
+    }
+    ears(ctx, px + 6, py + 6, s - 12, s * 0.16, '#DDF2FF', true);
+  };
+  tiles.box = (ctx, px, py, s, info) => {                // fish crate
+    tiles.floor(ctx, px, py, s, info);
+    ctx.fillStyle = 'rgba(15,22,39,0.35)'; rr(ctx, px + 5, py + 6, s - 7, s - 7, 4); ctx.fill();
+    ctx.fillStyle = '#1F66F2'; rr(ctx, px + 3, py + 3, s - 7, s - 7, 4); ctx.fill();
+    ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; rr(ctx, px + 6, py + 6, s - 13, s - 13, 3); ctx.stroke();
+    const cx = px + s / 2 - 1, cy = py + s / 2 - 1;      // white fish
+    ctx.fillStyle = '#fff'; ellipse(ctx, cx + 1, cy, s * 0.2, s * 0.11); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - s * 0.16, cy); ctx.lineTo(cx - s * 0.3, cy - s * 0.1); ctx.lineTo(cx - s * 0.3, cy + s * 0.1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1F66F2'; circle(ctx, cx + s * 0.11, cy - 1, 1.6); ctx.fill();
+  };
+  tiles.table = (ctx, px, py, s, info) => {              // cat bed or yarn basket (both hide spots)
+    tiles.floor(ctx, px, py, s, info);
+    const cx = px + s / 2, cy = py + s / 2, r = s * 0.42;
+    ctx.fillStyle = 'rgba(15,22,39,0.35)'; ellipse(ctx, cx + 1, cy + 3, r, r * 0.9); ctx.fill();
+    if (hash(info.tx, info.ty) % 2) {
+      ctx.fillStyle = PAL.orange; circle(ctx, cx, cy, r); ctx.fill(); ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#FFE7C2'; circle(ctx, cx, cy, r * 0.66); ctx.fill(); ctx.lineWidth = 1.2; ctx.stroke();
+      pawPrint(ctx, cx, cy, r * 0.32, 'rgba(251,131,8,0.55)');
+    } else {
+      ctx.fillStyle = PAL.wood; circle(ctx, cx, cy, r); ctx.fill(); ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = PAL.woodDark; circle(ctx, cx, cy, r * 0.72); ctx.fill();
+      ctx.fillStyle = '#3F7DFF'; circle(ctx, cx - r * 0.18, cy + r * 0.05, r * 0.4); ctx.fill(); ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.strokeStyle = '#A9DFFF'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx - r * 0.18, cy + r * 0.05, r * 0.25, 0.3, 2.6); ctx.stroke();
+      ctx.fillStyle = PAL.orange; circle(ctx, cx + r * 0.32, cy - r * 0.2, r * 0.26); ctx.fill(); ctx.strokeStyle = PAL.outline; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+  };
+  tiles.shelf = (ctx, px, py, s, info) => {
+    tiles.wall(ctx, px, py, s, info);
+    ctx.fillStyle = PAL.wood; rr(ctx, px + 3, py + 3, s - 6, s - 6, 4); ctx.fill();
+    ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = PAL.woodDark; ctx.fillRect(px + 6, py + s * 0.66, s - 12, 3); ctx.fillRect(px + 6, py + s * 0.36, s - 12, 3);
+    ctx.fillStyle = '#FFC933'; circle(ctx, px + s - 8, py + s * 0.52, 1.6); ctx.fill();
+  };
+  tiles.exit = (ctx, px, py, s, info) => {               // cat door
+    tiles.floor(ctx, px, py, s, info);
+    ears(ctx, px + 4, py + 8, s - 8, s * 0.2, PAL.exit, true);
+    ctx.fillStyle = PAL.exit; rr(ctx, px + 3, py + 7, s - 6, s - 9, 6); ctx.fill();
+    ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#0E9F5F'; rr(ctx, px + 7, py + 11, s - 14, s - 17, 4); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < 2; i++) {
+      const y = py + s * 0.5 + i * 7;
+      ctx.beginPath(); ctx.moveTo(px + s * 0.32, y + 3); ctx.lineTo(px + s * 0.5, y - 4); ctx.lineTo(px + s * 0.68, y + 3); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  };
+
+  /* --- the Art API used by the game ------------------------------------ */
+  TCB.Art = {
+    images: {},
+    rr, circle, ellipse, pawPrint, PAL,
+
+    /** Load every image listed in ASSET_PATHS, then call done(). */
+    load(done) {
+      const keys = Object.keys(TCB.ASSET_PATHS).filter(k => TCB.ASSET_PATHS[k]);
+      let left = keys.length;
+      if (!left) return done();
+      keys.forEach(k => {
+        const img = new Image();
+        img.onload = () => { this.images[k] = img; if (--left === 0) done(); };
+        img.onerror = () => { console.warn('[Art] could not load', TCB.ASSET_PATHS[k], '- using placeholder'); if (--left === 0) done(); };
+        img.src = TCB.ASSET_PATHS[k];
+      });
+    },
+
+    /** Draw a centred sprite image if one is loaded. Returns false if not. */
+    sprite(ctx, key, x, y, size, flip) {
+      const img = this.images[key];
+      if (!img) return false;
+      ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+      return true;
+    },
+
+    /** Draw one map tile (image if supplied, else placeholder). */
+    tile(ctx, key, px, py, s, info) {
+      const img = this.images[key];
+      if (img) ctx.drawImage(img, px, py, s, s);
+      else tiles[key](ctx, px, py, s, info || {});
+    },
+
+    /** Draw one frame of the hero sheet with the feet at (x, feetY). Returns false if no sheet. */
+    drawToshiFrame(ctx, anim, frame, x, feetY, size) {
+      const img = this.images.toshiSheet, S = TCB.TOSHI_SHEET, a = S.anims[anim];
+      if (!img || !a) return false;
+      const f = (a.from || 0) + Math.max(0, Math.min(a.frames - 1, frame));
+      const k = size / S.frame;
+      ctx.drawImage(img, f * S.frame, a.row * S.frame, S.frame, S.frame, x - S.anchorX * k, feetY - S.anchorY * k, size, size);
+      return true;
+    },
+    /** Frame number for an animation that has been playing for `t` seconds. */
+    toshiFrameAt(anim, t, speed = 1) {
+      const a = TCB.TOSHI_SHEET.anims[anim];
+      const n = Math.floor(t * a.fps * speed);
+      return a.loop ? n % a.frames : Math.min(n, a.frames - 1);
+    },
+    animLength(anim) { const a = TCB.TOSHI_SHEET.anims[anim]; return a.frames / a.fps; },
+
+    /* ---------------- TOSHI ----------------
+       o: { t, face(1|-1), moving, outfit:{hat,mask,collar} }              */
+    drawToshi(ctx, x, y, r, o = {}) {
+      const t = o.t || 0, outfit = o.outfit || {};
+      const bob = o.moving ? Math.abs(Math.sin(t * 12)) * -2 : Math.sin(t * 2) * 0.6;
+      // ground shadow (not bobbing)
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(ctx, x, y + r * 0.95, r * 0.95, r * 0.32); ctx.fill();
+
+      if (this.images.toshi) {
+        const size = r * 2.8, flip = o.face < 0;
+        this.sprite(ctx, 'toshi', x, y + bob, size, flip);
+        ['collar', 'mask', 'hat'].forEach(k => { if (outfit[k]) this.sprite(ctx, k, x, y + bob, size, flip); });
+        return;
+      }
+
+      ctx.save();
+      ctx.translate(x, y + bob);
+      if (o.face < 0) ctx.scale(-1, 1);
+
+      // tail (behind body)
+      ctx.strokeStyle = '#d9701b'; ctx.lineWidth = r * 0.38; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-r * 0.6, r * 0.45);
+      ctx.quadraticCurveTo(-r * 1.55, r * 0.35, -r * 1.3 + Math.sin(t * 4) * r * 0.15, -r * 0.45);
+      ctx.stroke();
+      ctx.strokeStyle = '#a84f0e'; ctx.lineWidth = r * 0.12;
+      ctx.beginPath(); ctx.moveTo(-r * 1.42, r * 0.05); ctx.lineTo(-r * 1.18, r * 0.12); ctx.stroke();
+
+      // ears
+      const ear = (sx) => {
+        ctx.fillStyle = '#f08a2a';
+        ctx.beginPath(); ctx.moveTo(sx * r * 0.82, -r * 0.35); ctx.lineTo(sx * r * 0.62, -r * 1.22); ctx.lineTo(sx * r * 0.1, -r * 0.8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffb3a7';
+        ctx.beginPath(); ctx.moveTo(sx * r * 0.66, -r * 0.5); ctx.lineTo(sx * r * 0.58, -r * 1.0); ctx.lineTo(sx * r * 0.28, -r * 0.78); ctx.closePath(); ctx.fill();
+      };
+      ear(-1); ear(1);
+
+      // chubby body/head
+      ctx.fillStyle = '#f39233'; ellipse(ctx, 0, 0, r * 1.05, r); ctx.fill();
+      ctx.strokeStyle = '#b85a12'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#ffd7a8'; ellipse(ctx, r * 0.12, r * 0.45, r * 0.55, r * 0.4); ctx.fill();   // muzzle/belly
+      // forehead stripes
+      ctx.strokeStyle = '#c8621a'; ctx.lineWidth = r * 0.12; ctx.lineCap = 'round';
+      [-0.25, 0, 0.25].forEach(dx => { ctx.beginPath(); ctx.moveTo(r * dx, -r * 0.92); ctx.lineTo(r * dx * 1.1, -r * 0.6); ctx.stroke(); });
+
+      // bandit mask (under the eyes so the eyes show through)
+      if (outfit.mask) {
+        ctx.fillStyle = '#15151c'; rr(ctx, -r * 0.95, -r * 0.42, r * 1.95, r * 0.48, r * 0.22); ctx.fill();
+        ctx.fillStyle = '#15151c'; ctx.beginPath(); ctx.moveTo(-r * 0.92, -r * 0.25); ctx.lineTo(-r * 1.3, -r * 0.45); ctx.lineTo(-r * 1.25, -r * 0.1); ctx.fill();
+      }
+      // smug half-lidded eyes
+      [[-0.35, 'l'], [0.4, 'r']].forEach(([ex]) => {
+        ctx.fillStyle = '#fff'; ellipse(ctx, r * ex, -r * 0.18, r * 0.22, r * 0.2); ctx.fill();
+        ctx.fillStyle = '#1b1b1b'; ellipse(ctx, r * ex + r * 0.08, -r * 0.14, r * 0.09, r * 0.13); ctx.fill();
+        ctx.fillStyle = outfit.mask ? '#15151c' : '#f39233';                     // heavy eyelid = attitude
+        ctx.fillRect(r * ex - r * 0.25, -r * 0.42, r * 0.5, r * 0.2);
+        ctx.strokeStyle = '#7a3a08'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(r * ex - r * 0.24, -r * 0.22); ctx.lineTo(r * ex + r * 0.24, -r * 0.24); ctx.stroke();
+      });
+      // nose + smirk
+      ctx.fillStyle = '#ff7f8a'; ctx.beginPath(); ctx.moveTo(r * 0.1, r * 0.18); ctx.lineTo(r * 0.28, r * 0.18); ctx.lineTo(r * 0.19, r * 0.3); ctx.fill();
+      ctx.strokeStyle = '#5a2a06'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(r * 0.02, r * 0.42); ctx.quadraticCurveTo(r * 0.25, r * 0.55, r * 0.5, r * 0.34); ctx.stroke();
+      // whiskers
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1;
+      [[0.6, 0.25, 1.3, 0.15], [0.6, 0.33, 1.3, 0.4], [-0.3, 0.25, -1.0, 0.15], [-0.3, 0.33, -1.0, 0.4]].forEach(w => {
+        ctx.beginPath(); ctx.moveTo(r * w[0], r * w[1]); ctx.lineTo(r * w[2], r * w[3]); ctx.stroke();
+      });
+      // gold collar
+      if (outfit.collar) {
+        ctx.strokeStyle = '#ffcf3a'; ctx.lineWidth = r * 0.2;
+        ctx.beginPath(); ctx.arc(0, -r * 0.05, r * 0.92, Math.PI * 0.22, Math.PI * 0.78); ctx.stroke();
+        ctx.fillStyle = '#ffcf3a'; circle(ctx, 0, r * 0.98, r * 0.22); ctx.fill();
+        ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#9a6b00'; ctx.font = `bold ${r * 0.28}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('T', 0, r * 0.99);
+      }
+      // burglar beanie
+      if (outfit.hat) {
+        ctx.fillStyle = '#1d1f2e';
+        ctx.beginPath(); ctx.moveTo(-r * 0.78, -r * 0.6); ctx.quadraticCurveTo(0, -r * 1.65, r * 0.78, -r * 0.6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f39233'; ctx.fillRect(-r * 0.78, -r * 0.72, r * 1.56, r * 0.16);
+        ctx.fillStyle = '#1d1f2e'; circle(ctx, 0, -r * 1.25, r * 0.16); ctx.fill();
+      }
+      ctx.restore();
+      ctx.lineCap = 'butt';
+    },
+
+    /* ---------------- DOG SYNDICATE GUARD ----------------
+       o: { t, face, boss, stunned, moving }                              */
+    drawDog(ctx, x, y, r, o = {}) {
+      const t = o.t || 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(ctx, x, y + r * 0.95, r, r * 0.32); ctx.fill();
+      const bob = o.moving ? Math.abs(Math.sin(t * 9)) * -1.5 : 0;
+      const key = o.boss && this.images.bossDog ? 'bossDog' : 'dog';
+      if (this.images[key]) { this.sprite(ctx, key, x, y + bob, r * 2.8, o.face < 0); return; }
+
+      ctx.save(); ctx.translate(x, y + bob); if (o.face < 0) ctx.scale(-1, 1);
+      const fur = o.boss ? '#5b463a' : '#9a8470', dark = o.boss ? '#2f231c' : '#5a4636';
+      // floppy ears
+      ctx.fillStyle = dark;
+      ellipse(ctx, -r * 0.85, -r * 0.1, r * 0.32, r * 0.62); ctx.fill();
+      ellipse(ctx, r * 0.65, -r * 0.15, r * 0.3, r * 0.58); ctx.fill();
+      // head
+      ctx.fillStyle = fur; ellipse(ctx, 0, 0, r, r * 0.95); ctx.fill();
+      ctx.strokeStyle = dark; ctx.lineWidth = 1.5; ctx.stroke();
+      // snout
+      ctx.fillStyle = '#d8c3a8'; ellipse(ctx, r * 0.35, r * 0.35, r * 0.55, r * 0.38); ctx.fill();
+      ctx.fillStyle = '#151515'; ellipse(ctx, r * 0.72, r * 0.2, r * 0.18, r * 0.13); ctx.fill();
+      ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(r * 0.2, r * 0.58); ctx.quadraticCurveTo(r * 0.45, r * 0.68, r * 0.7, r * 0.52); ctx.stroke();
+      // syndicate sunglasses
+      ctx.fillStyle = '#0c0c12';
+      rr(ctx, -r * 0.55, -r * 0.42, r * 0.55, r * 0.34, r * 0.12); ctx.fill();
+      rr(ctx, r * 0.08, -r * 0.42, r * 0.55, r * 0.34, r * 0.12); ctx.fill();
+      ctx.fillRect(-r * 0.05, -r * 0.34, r * 0.18, r * 0.07);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-r * 0.45, -r * 0.37, r * 0.14, r * 0.07); ctx.fillRect(r * 0.18, -r * 0.37, r * 0.14, r * 0.07);
+      if (o.boss) { // gold chain + fedora
+        ctx.strokeStyle = '#ffcf3a'; ctx.lineWidth = r * 0.12;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.95, Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
+        ctx.fillStyle = '#1a1a22'; ctx.fillRect(-r * 1.0, -r * 0.95, r * 2.0, r * 0.18);
+        rr(ctx, -r * 0.6, -r * 1.45, r * 1.2, r * 0.6, r * 0.2); ctx.fill();
+        ctx.fillStyle = '#c0392b'; ctx.fillRect(-r * 0.6, -r * 1.02, r * 1.2, r * 0.12);
+      }
+      ctx.restore();
+      if (o.stunned) { // dizzy stars
+        ctx.fillStyle = '#ffe066'; ctx.font = `${r * 0.8}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (let i = 0; i < 3; i++) { const a = t * 4 + i * TAU / 3; ctx.fillText('★', x + Math.cos(a) * r, y - r * 1.2 + Math.sin(a) * r * 0.35); }
+      }
+    },
+
+    /* ---------------- TOSHI COIN ---------------- */
+    drawCoin(ctx, x, y, r, t = 0) {
+      if (this.sprite(ctx, 'coin', x, y, r * 2.4)) return;
+      const squash = Math.abs(Math.cos(t * 2.2)) * 0.65 + 0.35; // spinning
+      ctx.save(); ctx.translate(x, y); ctx.scale(squash, 1);
+      ctx.fillStyle = PAL.coin; ctx.strokeStyle = PAL.outline; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+      [-1, 1].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx * r * 0.78, -r * 0.42); ctx.lineTo(sx * r * 0.58, -r * 1.18); ctx.lineTo(sx * r * 0.16, -r * 0.86); ctx.closePath(); ctx.fill(); ctx.stroke(); }); // cat ears
+      circle(ctx, 0, 0, r); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFDB66'; circle(ctx, 0, 0, r * 0.72); ctx.fill();
+      ctx.strokeStyle = '#D99A00'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#B87900'; ctx.font = `900 ${r * 1.05}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('T', 0, r * 0.06);
+      ctx.restore();
+    },
+
+    /* ---------------- breakable on a shelf ---------------- */
+    drawVase(ctx, x, y, s, broken) {      // the knockable: a milk bottle (a cat's favourite thing to push off a shelf)
+      if (!broken && this.sprite(ctx, 'vase', x, y, s)) return;
+      ctx.strokeStyle = PAL.outline; ctx.lineWidth = 1.4;
+      if (broken) {                         // spilled milk
+        ctx.fillStyle = '#fff'; ellipse(ctx, x, y + s * 0.28, s * 0.34, s * 0.12); ctx.fill(); ctx.stroke();
+        circle(ctx, x + s * 0.4, y + s * 0.22, 2); ctx.fill(); circle(ctx, x - s * 0.42, y + s * 0.32, 1.6); ctx.fill();
+        return;
+      }
+      ctx.fillStyle = '#fff'; rr(ctx, x - s * 0.15, y - s * 0.12, s * 0.3, s * 0.42, s * 0.08); ctx.fill(); ctx.stroke();
+      rr(ctx, x - s * 0.08, y - s * 0.3, s * 0.16, s * 0.2, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7FC3F5'; ctx.fillRect(x - s * 0.09, y - s * 0.36, s * 0.18, s * 0.08);
+      ctx.fillStyle = '#3F7DFF'; ctx.fillRect(x - s * 0.15, y + s * 0.04, s * 0.3, s * 0.1);
+    },
+  };
+})();

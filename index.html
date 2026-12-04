@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0052FE">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Toshi: Cat Burglar — a stealth puzzle game. Steal the Toshi treasury back from the Dog Syndicate.">
+  <title>Toshi: Cat Burglar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800;900&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- In-game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-pill" id="hud-level"></div>
+    <div class="hud-pill" id="hud-lives"></div>
+    <div class="hud-pill" id="hud-coins"></div>
+    <div class="hud-pill" id="hud-time"></div>
+    <div class="hud-pill hidden" id="hud-smoke"></div>
+    <button class="hud-btn" id="btn-pause" aria-label="Pause">❚❚</button>
+  </div>
+  <!-- Pro mode indicators (second row, so the top bar fits on narrow phones) -->
+  <div id="hud2" class="hidden">
+    <div class="hud-pill hidden" id="hud-stance"></div>
+    <div class="hud-pill hidden alert" id="hud-alert"></div>
+  </div>
+  <div id="hint" class="hidden"></div>
+  <div id="flash" class="hidden"></div>
+
+  <!-- Mobile controls (joystick appears wherever you touch) -->
+  <div id="joy" class="hidden"><div id="joy-knob"></div></div>
+  <div id="actions">
+    <button id="btn-knock" class="act knock">KNOCK</button>
+    <button id="btn-hide" class="act hide">HIDE</button>
+  </div>
+
+  <!-- Menu screens are rendered here by js/ui.js -->
+  <div id="screen" class="screen"></div>
+
+  <!-- On-screen error box: if anything breaks on a device, show the message instead of failing silently -->
+  <script>
+    (function () {
+      var shown = 0;
+      function report(msg) {
+        if (shown++ > 4) return;
+        var box = document.getElementById('err-box');
+        if (!box) {
+          box = document.createElement('div'); box.id = 'err-box';
+          box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fff;border:2px solid #ff4d5e;border-radius:10px;padding:8px 10px;font:12px/1.4 monospace;white-space:pre-wrap;max-height:40vh;overflow:auto';
+          (document.body || document.documentElement).appendChild(box);
+        }
+        box.textContent += (box.textContent ? '\n' : 'Game error (please screenshot this):\n') + msg;
+      }
+      window.addEventListener('error', function (e) { report((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+      window.addEventListener('unhandledrejection', function (e) { report('promise: ' + (e.reason && e.reason.message || e.reason)); });
+      window.addEventListener('load', function () { if (!window.App || !window.TCB || !TCB.Game) report('Scripts did not load (App/TCB missing)'); });
+    })();
+  </script>
+
+  <!-- Load order matters: config → art → systems → content → game → ui → main -->
+  <script src="js/config.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/daily.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

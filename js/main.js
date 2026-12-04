@@ -1,0 +1,276 @@
+/* =========================================================================
+   MAIN — boot, game loop and screen state machine.
+   States: title | hideout | levels | briefing | playing | paused | busted
+           | results | gameover
+   ========================================================================= */
+(function () {
+  const C = TCB.CONFIG;
+
+  const App = {
+    state: 'title',
+    game: null,
+    levelIndex: 0,
+    last: 0,
+
+    init() {
+      this.canvas = document.getElementById('game');
+      this.ctx = this.canvas.getContext('2d');
+      this.save = TCB.Save.load();
+      TCB.Sfx.enabled = this.save.settings.sound;
+      TCB.Input.init();
+      TCB.UI.init(this);
+
+      this.resize();
+      window.addEventListener('resize', () => this.resize());
+      document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'playing') this.pause(); });
+      TCB.Music.enabled = this.save.settings.music;
+      const wake = () => { TCB.Sfx.unlock(); setTimeout(() => TCB.Music.start(), 60); };   // audio may only start after a tap
+      window.addEventListener('pointerdown', wake);
+      window.addEventListener('touchstart', wake, { passive: true });
+      window.addEventListener('keydown', wake);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) TCB.Music.stop(); else TCB.Music.start(); });
+
+      // menu backdrop: drifting coins
+      this.bgCoins = Array.from({ length: 18 }, () => ({ x: Math.random(), y: Math.random(), s: 6 + Math.random() * 8, v: 0.02 + Math.random() * 0.04, p: Math.random() * 6 }));
+
+      TCB.Art.load(() => {
+        TCB.UI.title();
+        requestAnimationFrame(t => this.loop(t));
+      });
+    },
+
+    resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      this.vw = window.innerWidth; this.vh = window.innerHeight;
+      this.canvas.width = Math.round(this.vw * dpr); this.canvas.height = Math.round(this.vh * dpr);
+      this.canvas.style.width = this.vw + 'px'; this.canvas.style.height = this.vh + 'px';
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    },
+
+    /* ---------------- main loop ---------------- */
+    loop(now) {
+      const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+      this.last = now;
+      const t = now / 1000;
+
+      if (TCB.Input.consume('pause')) {
+        if (this.state === 'playing') this.pause();
+        else if (this.state === 'paused') this.resume();
+      }
+
+      if (this.game && ['playing', 'paused', 'busted', 'results'].includes(this.state)) {
+        if (this.state === 'playing') {
+          this.game.update(dt, TCB.Input);
+          if (this.state === 'playing') TCB.UI.hud(this.game, this.save, this.levelIndex);
+        }
+        if (this.game) this.game.topPad = TCB.UI.hudEl.offsetHeight || C.HUD_HEIGHT;
+        if (this.game) this.game.draw(this.ctx, this.vw, this.vh, this.state === 'playing' ? dt : 0);
+        else this.drawBackdrop(t, dt);      // game ended this frame (e.g. game over)
+      } else {
+        this.drawBackdrop(t, dt);
+      }
+      TCB.UI.animate(t);
+      TCB.Input.endFrame();
+      requestAnimationFrame(n => this.loop(n));
+    },
+
+    drawBackdrop(t, dt) {
+      const ctx = this.ctx, w = this.vw, h = this.vh;
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#0052FE'); g.addColorStop(1, '#0046DC');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      // paw-print wallpaper
+      for (let y = 20, row = 0; y < h + 40; y += 64, row++) for (let x = (row % 2) * 40 + 20; x < w + 40; x += 80) {
+        TCB.Art.pawPrint(ctx, x, y, 9, 'rgba(63,125,255,0.55)');
+      }
+      // sweeping searchlight
+      const a = Math.sin(t * 0.6) * 0.6 + Math.PI / 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      ctx.beginPath(); ctx.moveTo(w / 2, -20);
+      ctx.lineTo(w / 2 + Math.cos(a - 0.25) * h * 1.4, -20 + Math.sin(a - 0.25) * h * 1.4);
+      ctx.lineTo(w / 2 + Math.cos(a + 0.25) * h * 1.4, -20 + Math.sin(a + 0.25) * h * 1.4);
+      ctx.fill();
+      for (const c of this.bgCoins) {
+        c.y += c.v * dt; if (c.y > 1.05) { c.y = -0.05; c.x = Math.random(); }
+        ctx.globalAlpha = 0.95;
+        TCB.Art.drawCoin(ctx, c.x * w, c.y * h, c.s, t + c.p);
+        ctx.globalAlpha = 1;
+      }
+    },
+
+    /* ---------------- flow ---------------- */
+    get mode() { return this.modeOverride || (this.save.settings.mode === 'pro' ? 'pro' : 'rookie'); },
+    /** Leaving a daily-challenge run (to menus or the next heist) goes back to the player's own mode. */
+    endDaily() { this.dailyRun = null; this.modeOverride = null; },
+    /** Rookie and Pro keep separate best ratings (and coin banking). */
+    bestKey(id, mode = this.mode) { return mode === 'pro' ? id + '@pro' : id; },
+
+    nextLevelIndex() {
+      const s = this.save;
+      for (let i = 0; i <= Math.min(s.unlocked, TCB.LEVELS.length - 1); i++) if (!s.best[this.bestKey(TCB.LEVELS[i].id)]) return i;
+      return Math.min(s.unlocked, TCB.LEVELS.length - 1);
+    },
+
+    setState(s) {
+      this.state = s;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // so Space doesn't re-press a menu button
+      const inLevel = s === 'playing';
+      TCB.Input.setEnabled(inLevel);
+      TCB.UI.showHud(['playing', 'paused', 'busted'].includes(s));
+      document.body.classList.toggle('in-level', inLevel);
+      document.body.classList.toggle('pro', this.mode === 'pro');
+    },
+
+    goHideout() { this.endDaily(); this.game = null; TCB.UI.clearHint(); this.setState('hideout'); TCB.UI.hideout(this.save); },
+
+    briefing(i) {
+      this.endDaily();
+      this.levelIndex = i; this.game = null;
+      this.setState('briefing'); TCB.UI.briefing(i, this.save); TCB.Sfx.play('brief');
+    },
+
+    startLevel(i) {
+      TCB.UI.clearHint();                  // don't carry a tutorial banner over from the previous vault
+      this.levelIndex = i;
+      this.game = new TCB.Game(TCB.LEVELS[i], this.save, {
+        onHint: text => TCB.UI.hint(text),
+        onSmoke: () => { this.save.gadgets.smoke = Math.max(0, this.save.gadgets.smoke - 1); TCB.Save.write(); },
+        onCaught: cause => this.onCaught(cause),
+        onWin: r => this.onWin(r),
+      }, this.mode);
+      TCB.UI.hide();
+      this.setState('playing');
+      TCB.UI.hud(this.game, this.save, i);
+    },
+
+    pause() { if (this.state !== 'playing') return; this.setState('paused'); TCB.UI.pause(); },
+    resume() { if (this.state !== 'paused') return; TCB.UI.hide(); this.setState('playing'); },
+
+    onCaught(cause) {
+      const s = this.save;
+      s.lives = Math.max(0, s.lives - 1);
+      TCB.Save.write();
+      if (s.lives <= 0) {
+        // all 9 lives gone: back to the start of this district
+        const d = TCB.DISTRICTS[TCB.UI.districtIndex(this.levelIndex)];
+        s.unlocked = d.levels[0];
+        s.lives = C.STARTING_LIVES;
+        TCB.Save.write();
+        this.game = null;
+        this.setState('gameover');
+        TCB.UI.gameOver(d.name);
+        return;
+      }
+      this.setState('busted');
+      TCB.UI.flash(`<b>BUSTED!</b><span>${cause === 'laser' ? 'Tripped a laser' : 'A guard dog caught you'} · 😼 ×${s.lives} left</span>`, 'red', 1500);
+      setTimeout(() => { if (this.state === 'busted') this.startLevel(this.levelIndex); }, 1500);
+    },
+
+    onWin(r) {
+      const s = this.save, i = this.levelIndex, L = TCB.LEVELS[i];
+      const allCoins = r.coins === r.totalCoins;
+      const ghost = !r.spotted && r.time <= r.par;
+      const paws = 1 + (allCoins ? 1 : 0) + (ghost ? 1 : 0);
+      const key = this.bestKey(L.id, r.mode);
+      const best = s.best[key] || { paws: 0, coins: 0, time: null };
+      const newCoins = Math.max(0, r.coins - best.coins);      // only coins beyond your best are banked (no farming)
+      s.coins += newCoins;
+      s.best[key] = {
+        paws: Math.max(best.paws, paws),
+        coins: Math.max(best.coins, r.coins),
+        time: best.time == null ? r.time : Math.min(best.time, r.time),
+      };
+      s.unlocked = Math.max(s.unlocked, Math.min(i + 1, TCB.LEVELS.length - 1));
+      let daily = null;
+      if (this.dailyRun && this.dailyRun.level === i) {
+        const d = TCB.Daily.complete(s, r);
+        daily = { met: d.met, reward: d.reward, goal: this.dailyRun.goal.text };
+      }
+      TCB.Save.write();
+      this.setState('results');
+      TCB.UI.results({
+        index: i, paws, allCoins, ghost, coins: r.coins, totalCoins: r.totalCoins, time: r.time, par: r.par, mode: r.mode,
+        spotted: r.spotted, newCoins, wallet: s.coins, newBest: paws > best.paws && best.paws > 0, daily,
+        hasNext: i + 1 < TCB.LEVELS.length,
+      });
+      if (paws === 3) setTimeout(() => TCB.Sfx.play('buy'), 900);
+    },
+
+    buyGadget(id) {
+      const g = C.SHOP.gadgets.find(x => x.id === id), s = this.save;
+      const lvl = s.gadgets[id];
+      const price = g.consumable ? (lvl < g.max ? g.price : null) : g.prices[lvl];
+      if (price == null || s.coins < price) return;
+      s.coins -= price; s.gadgets[id] = lvl + 1;
+      TCB.Save.write(); TCB.Sfx.play('buy');
+      TCB.UI.hideout(s);
+    },
+
+    buyOutfit(id) {
+      const o = C.SHOP.outfits.find(x => x.id === id), s = this.save;
+      if (s.outfits.owned[id] || s.coins < o.price) return;
+      s.coins -= o.price; s.outfits.owned[id] = true; s.outfits.equipped[id] = true;
+      TCB.Save.write(); TCB.Sfx.play('buy');
+      TCB.UI.hideout(s);
+    },
+
+    /* ---------------- button router ---------------- */
+    action(act, data = {}) {
+      const s = this.save;
+      switch (act) {
+        case 'play': this.goHideout(); break;
+        case 'title': this.endDaily(); this.game = null; this.setState('title'); TCB.UI.title(); break;
+        case 'menu': TCB.UI.toggleMenu(); break;
+        case 'profile': TCB.UI.profile(s); break;
+        case 'save-profile': {
+          const el = document.getElementById('profile-name');
+          const name = (el ? el.value : '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
+          s.profile.name = name || 'Agent Toshi'; TCB.Save.write(); TCB.UI.profile(s);
+          break;
+        }
+        case 'settings': TCB.UI.settingsPanel(s); break;
+        case 'toggle-sound': s.settings.sound = !s.settings.sound; TCB.Sfx.enabled = s.settings.sound; TCB.Save.write(); TCB.UI.settingsPanel(s); break;
+        case 'toggle-music': s.settings.music = !s.settings.music; TCB.Save.write(); TCB.Music.setEnabled(s.settings.music); TCB.UI.settingsPanel(s); break;
+        case 'leaderboard': TCB.UI.leaderboard(s); break;
+        case 'daily': TCB.UI.daily(s); break;
+        case 'daily-play': {
+          const ch = TCB.Daily.today(s);
+          this.dailyRun = ch; this.modeOverride = ch.mode; this.startLevel(ch.level);
+          break;
+        }
+        case 'about': TCB.UI.about(); break;
+        case 'howto': TCB.UI.howTo('title'); break;
+        case 'howto-hideout': TCB.UI.howTo('hideout'); break;
+        case 'hideout': this.goHideout(); break;
+        case 'levels': this.game = null; this.setState('levels'); TCB.UI.levels(s); break;
+        case 'brief': this.briefing(+data.idx); break;
+        case 'start': this.startLevel(+data.idx); break;
+        case 'pause': this.pause(); break;
+        case 'resume': this.resume(); break;
+        case 'restart': this.startLevel(this.levelIndex); break;
+        case 'quit': this.goHideout(); break;
+        case 'buy': this.buyGadget(data.id); break;
+        case 'buy-outfit': this.buyOutfit(data.id); break;
+        case 'equip': s.outfits.equipped[data.id] = !s.outfits.equipped[data.id]; TCB.Save.write(); TCB.UI.hideout(s); break;
+        case 'wipe': TCB.UI.confirmWipe(); break;
+        case 'mode':
+          s.settings.mode = data.mode === 'pro' ? 'pro' : 'rookie'; TCB.Save.write();
+          document.body.classList.toggle('pro', this.mode === 'pro');
+          if (data.from === 'levels') TCB.UI.levels(s); else TCB.UI.hideout(s);
+          break;
+        case 'wipe-yes': TCB.Save.wipe(); this.save = TCB.Save.data; TCB.Sfx.enabled = true; this.goHideout(); break;
+        case 'sound': {
+          s.settings.sound = !s.settings.sound; TCB.Sfx.enabled = s.settings.sound; TCB.Save.write();
+          const b = document.querySelector('[data-act="sound"]');
+          if (b && b.classList.contains('hot')) {              // title image: show an overlay only when muted
+            b.classList.toggle('muted', !s.settings.sound); b.textContent = s.settings.sound ? '' : '🔇 Sound off';
+          } else if (b) b.textContent = TCB.UI.soundLabel();
+          break;
+        }
+      }
+    },
+  };
+
+  window.App = App;
+  window.addEventListener('DOMContentLoaded', () => App.init());
+})();
