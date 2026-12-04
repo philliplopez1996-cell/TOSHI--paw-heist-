@@ -16,6 +16,7 @@
       this.canvas = document.getElementById('game');
       this.ctx = this.canvas.getContext('2d');
       this.save = TCB.Save.load();
+      TCB.Online.submit(this.save);               // catch up on any score made while offline
       TCB.Sfx.enabled = this.save.settings.sound;
       TCB.Input.init();
       TCB.UI.init(this);
@@ -187,6 +188,7 @@
         daily = { met: d.met, reward: d.reward, goal: this.dailyRun.goal.text };
       }
       TCB.Save.write();
+      TCB.Online.submit(s);                       // world Top 10 (no-op until Supabase is set up)
       this.setState('results');
       TCB.UI.results({
         index: i, paws, allCoins, ghost, coins: r.coins, totalCoins: r.totalCoins, time: r.time, par: r.par, mode: r.mode,
@@ -226,12 +228,13 @@
           const el = document.getElementById('profile-name');
           const name = (el ? el.value : '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
           s.profile.name = name || 'Agent Toshi'; TCB.Save.write(); TCB.UI.profile(s);
+          TCB.Online.submit(s);                   // update the name on the world board
           break;
         }
         case 'settings': TCB.UI.settingsPanel(s); break;
         case 'toggle-sound': s.settings.sound = !s.settings.sound; TCB.Sfx.enabled = s.settings.sound; TCB.Save.write(); TCB.UI.settingsPanel(s); break;
         case 'toggle-music': s.settings.music = !s.settings.music; TCB.Save.write(); TCB.Music.setEnabled(s.settings.music); TCB.UI.settingsPanel(s); break;
-        case 'leaderboard': TCB.UI.leaderboard(s); break;
+        case 'leaderboard': TCB.UI.leaderboard(s); TCB.UI.worldTop(s); break;
         case 'daily': TCB.UI.daily(s); break;
         case 'daily-play': {
           const ch = TCB.Daily.today(s);

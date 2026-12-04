@@ -376,3 +376,10 @@ body.pro #joy::before {   /* Pro: inside this ring = sneaking (silent) */
 .menu-pill { display: inline-flex; align-items: center; gap: 8px; }
 .menu-pill .mi { width: 22px; height: 22px; }
 .menu-list button { gap: 10px; }
+
+/* World Top 10 */
+.lb-head { margin: 14px 0 4px; font-size: 15px; color: var(--sky); text-transform: uppercase; letter-spacing: .5px; }
+.lb.world td.rk { width: 36px; font-weight: 800; }
+.lb.world td.pts { text-align: right; font-weight: 800; color: #FFC933; }
+.lb.world tr.you td { background: rgba(255,201,51,.14); }
+.lb.world tr.below td { border-top: 2px dashed rgba(169,223,255,.4); }

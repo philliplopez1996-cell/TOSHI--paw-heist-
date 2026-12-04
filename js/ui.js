@@ -242,11 +242,29 @@ TCB.UI = {
     this.show(`
       <div class="panel">
         <h2>Leaderboard</h2>
-        <p><b>${this.esc(s.profile.name)}</b> · 🐾 ${total} paws total</p>
+        <h3 class="lb-head">🌍 World Top 10</h3>
+        <div id="world-top">${TCB.Online.enabled() ? '<p class="note">Loading…</p>' : '<p class="note">The online Top 10 isn\'t switched on yet.</p>'}</div>
+        <h3 class="lb-head">Your best runs</h3>
+        <p><b>${this.esc(s.profile.name)}</b> · ⭐ ${TCB.Online.totalScore(s).toLocaleString()} pts · 🐾 ${total} paws</p>
         <table class="lb"><thead><tr><th>Vault</th><th>🐾 Rookie</th><th>🔥 Pro</th></tr></thead><tbody>${rows}</tbody></table>
-        <p class="note">Your best runs on this device. The online leaderboard is coming soon.</p>
+        <p class="note">Score: 1000 per escape, +100 per coin, +500 per paw, +20 per second under par. Pro ×1.5. Change your name in Profile.</p>
         ${this.backBtn()}
       </div>`);
+  },
+
+  /** Fill the World Top 10 box (after the panel is on screen). */
+  worldTop(s) {
+    const box = () => document.getElementById('world-top');
+    if (!TCB.Online.enabled()) return;
+    TCB.Online.submit(s).then(() => TCB.Online.top10(s)).then(rows => {
+      if (!box()) return;
+      rows = Array.isArray(rows) ? rows : [];
+      if (!rows.length) { box().innerHTML = '<p class="note">No scores yet. Finish a vault to be the first!</p>'; return; }
+      const medal = r => (r <= 3 ? ['🥇', '🥈', '🥉'][r - 1] : '#' + r);
+      box().innerHTML = `<table class="lb world"><tbody>${rows.map(r => `
+        <tr class="${r.is_you ? 'you' : ''}${r.rank > 10 ? ' below' : ''}"><td class="rk">${medal(r.rank)}</td>
+        <td>${this.esc(r.name)}${r.is_you ? ' <small>(you)</small>' : ''}</td><td class="pts">${Number(r.score).toLocaleString()}</td></tr>`).join('')}</tbody></table>`;
+    }).catch(() => { if (box()) box().innerHTML = '<p class="note">Couldn\'t reach the online board. Check your connection and try again.</p>'; });
   },
 
   daily(s) {
