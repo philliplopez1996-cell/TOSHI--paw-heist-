@@ -75,12 +75,12 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [19, 2], face: 'left', sweep: 1.0, speed: 0.5 }],
     },
-    decor: [                                                              // lobby clusters: plants in corners, hydrant + bone in the open room
-      { kind: 'plant',   at: [1, 9],  ox: 0.14, oy: -0.12, scale: 1.02, rot: -4 },
-      { kind: 'plant',   at: [2, 9],  ox: -0.05, oy: -0.08, scale: 0.82, rot: 6, flip: true },
-      { kind: 'plant',   at: [18, 1], ox: -0.16, oy: 0.18, rot: 3 },
-      { kind: 'hydrant', at: [18, 5], ox: -0.14, oy: 0.06 },
-      { kind: 'bone',    at: [18, 5], ox: -0.22, oy: 0.32, scale: 0.88, rot: 28 },
+    decor: [                                                              // lobby: plants tucked in corners, a lone hydrant on the east wall, a bone pile in a corner
+      { kind: 'plant',   at: [1, 9],  ox: 0.03, oy: -0.08, rot: 20 },
+      { kind: 'plant',   at: [2, 9],  ox: 0.02, oy: -0.05, scale: 0.78, rot: -35, flip: true },
+      { kind: 'plant',   at: [18, 1], ox: 0.03, oy: 0.02, rot: -15 },
+      { kind: 'hydrant', at: [18, 5], ox: 0.08, oy: 0, rot: -3 },
+      { kind: 'bone',    at: [8, 9],  ox: 0.03, oy: -0.05, rot: -24 },
     ],
     hints: [
       { at: [1, 1], r: 2.5, text: 'Drag anywhere to move (WASD / arrow keys on desktop).', textDesktop: 'Use WASD or arrow keys to move.' },
@@ -124,8 +124,6 @@ TCB.LEVELS = [
       { kind: 'plant',   at: [20, 1],  ox: -0.16, oy: 0.16 },
       { kind: 'plant',   at: [1, 11],  ox: 0.16, oy: -0.10, scale: 0.92, rot: -3 },
       { kind: 'hydrant', at: [6, 11],  ox: 0.14, oy: -0.08 },
-      { kind: 'bone',    at: [6, 11],  ox: 0.08, oy: 0.30, scale: 0.95, rot: -18 },
-      { kind: 'bone',    at: [6, 11],  ox: 0.32, oy: 0.22, scale: 0.78, rot: 40, flip: true },
       { kind: 'bone',    at: [18, 11], ox: 0, oy: -0.10, rot: -24, scale: 0.92 },
     ],
     hints: [
@@ -176,7 +174,6 @@ TCB.LEVELS = [
       { kind: 'plant',   at: [5, 1],   ox: 0.12, oy: 0.18, scale: 0.80, rot: 8, flip: true },
       { kind: 'plant',   at: [1, 4],   ox: 0.16, oy: -0.06, scale: 0.92, rot: 4 },
       { kind: 'hydrant', at: [18, 12], ox: -0.06, oy: -0.10 },
-      { kind: 'bone',    at: [18, 12], ox: 0.18, oy: 0.22, scale: 0.86, rot: 22 },
       { kind: 'bone',    at: [8, 12],  ox: 0, oy: -0.10, rot: -24 },
       { kind: 'bone',    at: [8, 12],  ox: 0.26, oy: 0.06, scale: 0.80, rot: 32, flip: true },
     ],
@@ -226,7 +223,6 @@ TCB.LEVELS = [
       { kind: 'plant',   at: [5, 3],  ox: 0.10, oy: 0.16, scale: 0.80, rot: 7, flip: true },
       { kind: 'plant',   at: [7, 11], ox: -0.10, oy: -0.12, scale: 0.92, rot: 3 },
       { kind: 'hydrant', at: [20, 6], ox: -0.14 },
-      { kind: 'bone',    at: [20, 6], ox: -0.20, oy: 0.30, scale: 0.84, rot: 26 },
       { kind: 'bone',    at: [9, 3],  ox: 0.10, oy: 0.14, rot: -20, scale: 0.92 },
       { kind: 'bone',    at: [9, 3],  ox: 0.32, oy: 0.22, scale: 0.74, rot: 38, flip: true },
     ],
@@ -280,12 +276,9 @@ TCB.LEVELS = [
     },
     decor: [                                                              // vault: hydrant + bone piles, a plant in the office corner
       { kind: 'hydrant', at: [7, 1],   oy: 0.18 },
-      { kind: 'bone',    at: [7, 1],   ox: 0.22, oy: 0.32, scale: 0.90, rot: -16 },
-      { kind: 'bone',    at: [7, 1],   ox: -0.16, oy: 0.28, scale: 0.76, rot: 34, flip: true },
       { kind: 'bone',    at: [21, 1],  ox: -0.08, oy: 0.16, rot: -18, scale: 0.92 },
       { kind: 'bone',    at: [21, 1],  ox: 0.18, oy: 0.24, scale: 0.74, rot: 30, flip: true },
       { kind: 'hydrant', at: [26, 4],  ox: -0.14, oy: -0.10, flip: true },
-      { kind: 'bone',    at: [26, 4],  ox: -0.18, oy: 0.28, scale: 0.80, rot: 18 },
       { kind: 'bone',    at: [5, 15],  ox: -0.06, oy: -0.08, rot: -22, scale: 0.95 },
       { kind: 'bone',    at: [5, 15],  ox: 0.20, oy: 0.06, rot: 28, scale: 0.76, flip: true },
       { kind: 'plant',   at: [26, 14], ox: -0.16, oy: -0.12, scale: 0.95, rot: 4 },

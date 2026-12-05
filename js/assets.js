@@ -50,21 +50,21 @@ TCB.ASSET_PATHS = {
   decorHydrant: 'assets/props/hydrant.webp',
 };
 
-TCB.DECOR = {
-  plant:   { img: 'decorPlant',   scale: 1.22 },
-  bone:    { img: 'decorBone',    scale: 1.12 },
-  hydrant: { img: 'decorHydrant', scale: 1.18 },
+TCB.DECOR = {   // top-down sprites (same camera as crates/walls); scale = longest side in tiles
+  plant:   { img: 'decorPlant',   scale: 0.90 },
+  bone:    { img: 'decorBone',    scale: 0.86, flat: true },   // a small bone pile lying flat
+  hydrant: { img: 'decorHydrant', scale: 0.86 },
 };
 
 /* Pre-rendered level backgrounds (floor, walls, runner, decals, crates, beds, shelves, vents, exit) made by
    work/bake.py from levels.js. `sig` is a hash of the level map: if a map is edited and no longer matches,
    the game falls back to drawing tiles in code, so a stale picture can never disagree with the real walls. */
 TCB.LEVEL_BG = {
-  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 1277423157 },
-  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 19510077 },
-  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 3753207739 },
-  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 1721438704 },
-  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 1887694026 },
+  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 2456329172 },
+  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 2551360949 },
+  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 3135267470 },
+  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 3609313304 },
+  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 3398901960 },
 };
 
 /* Layout of assets/sprites/toshi-sheet.png: 256x256 frames, one animation per row,
@@ -263,11 +263,14 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     drawDecor(ctx, d, tile) {
       const spec = TCB.DECOR[d.kind], img = spec && this.images[spec.img];
       if (!img) return;
-      const T = tile || TCB.CONFIG.TILE, cx = (d.at[0] + 0.5 + (d.ox || 0)) * T, cy = (d.at[1] + 0.5 + (d.oy || 0)) * T + T * 0.06;
-      const sc = spec.scale * (d.scale || 1), w = T * sc * (img.width / Math.max(img.width, img.height)), h = T * sc * (img.height / Math.max(img.width, img.height));
+      const T = tile || TCB.CONFIG.TILE, cx = (d.at[0] + 0.5 + (d.ox || 0)) * T, cy = (d.at[1] + 0.5 + (d.oy || 0)) * T;
+      const sc = spec.scale * (d.scale || 1) * T / Math.max(img.width, img.height), w = img.width * sc, h = img.height * sc;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.fillStyle = 'rgba(4,18,80,0.32)'; this.ellipse(ctx, 1, h * 0.36, Math.max(7, w * 0.32), Math.max(3, h * 0.12)); ctx.fill();
+      // contact shadow: tight for things lying flat, soft base + short cast shadow (down-right, like the walls) for upright ones
+      ctx.fillStyle = spec.flat ? 'rgba(3,12,52,0.40)' : 'rgba(3,12,52,0.30)';
+      if (spec.flat) this.ellipse(ctx, 1, 1.5, w * 0.42, h * 0.36); else this.ellipse(ctx, T * 0.05, h * 0.30, w * 0.50, h * 0.26);
+      ctx.fill();
       if (d.rot) ctx.rotate(d.rot * Math.PI / 180);
       if (d.flip) ctx.scale(-1, 1);
       ctx.drawImage(img, -w / 2, -h / 2, w, h);
