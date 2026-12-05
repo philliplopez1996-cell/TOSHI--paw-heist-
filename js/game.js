@@ -640,6 +640,17 @@
       if (baked) this.bg = baked;
     }
 
+    /** Screen-sized picture of the stone surround (cached; rebuilt only when the screen size changes). */
+    surround(vw, vh, dpr) {
+      const W = Math.ceil(vw * dpr), H = Math.ceil(vh * dpr), c = this._sur;
+      if (c && c.width === W && c.height === H && c._ready === !!Art.images.wallTex) return c;
+      const cv = c || document.createElement('canvas'); cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.fillStyle = Art.stonePattern(g) || Art.PAL.wallTop; g.fillRect(0, 0, vw, vh);
+      cv._ready = !!Art.images.wallTex; this._sur = cv;
+      return cv;
+    }
+
     draw(ctx, vw, vh, dt) {
       const mapW = this.w * T, mapH = this.h * T;
       const top = this.topPad || C.HUD_HEIGHT, availH = vh - top;   // topPad = real HUD height (incl. iPhone notch)
@@ -655,7 +666,20 @@
       const k = 1 - Math.pow(0.002, dt || 0);
       this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
 
-      ctx.fillStyle = Art.stonePattern(ctx) || Art.PAL.wallTop; ctx.fillRect(0, 0, vw, vh);
+      // stone surround: paint it only where the map doesn't cover the screen (a full-screen pattern fill every frame
+      // was the single most expensive thing in the frame on phones)
+      // (the stone is painted once into a screen-sized picture and reused; it only repaints when the screen size changes)
+      const dpr = ctx.canvas.width / vw, sur = this.surround(vw, vh, dpr);
+      const mx = Math.round(-this.cam.x * scale), my = Math.round(top - this.cam.y * scale);
+      const mr = Math.round(mx + mapW * scale), mb = Math.round(my + mapH * scale);
+      const strip = (x, y, w, h) => {
+        x = Math.max(0, x); y = Math.max(0, y); w = Math.min(vw - x, w); h = Math.min(vh - y, h);
+        if (w > 0 && h > 0) ctx.drawImage(sur, x * dpr, y * dpr, w * dpr, h * dpr, x, y, w, h);
+      };
+      if (my > 0) strip(0, 0, vw, my + 1);
+      if (mb < vh) strip(0, mb - 1, vw, vh - mb + 1);
+      if (mx > 0) strip(0, 0, mx + 1, vh);
+      if (mr < vw) strip(mr - 1, 0, vw - mr + 1, vh);
       ctx.save();
       ctx.translate(0, top); ctx.scale(scale, scale); ctx.translate(-this.cam.x, -this.cam.y);
       ctx.drawImage(this.bg, 0, 0, mapW, mapH);
@@ -805,31 +829,15 @@
       }
     }
 
-    /** Draw-only: how far to lower Toshi's sprite so his head doesn't draw over a wall tile just above him
-        (the sprite is ~1.4 tiles tall but the hitbox is small). Collision, pathing and vents are untouched. Smoothed so it never pops. */
-    wallClearance(dt) {
-      const t = this.toshi, HEAD = 44;                                          // sprite head-top is ~44 units above the hitbox centre
-      let want = 0;
-      if (!t.hidden && !t.inVent) {
-        const headTop = t.y - HEAD;
-        for (const cx of [t.x - 9, t.x + 9]) {
-          const tx = Math.floor(cx / T);
-          for (let ty = Math.floor(headTop / T); ty <= Math.floor(t.y / T); ty++) {
-            if (this.tile(tx, ty) === '#') want = Math.max(want, (ty + 1) * T - headTop);
-          }
-        }
-      }
-      const cur = t.drawDy || 0;
-      t.drawDy = dt ? cur + (want - cur) * (1 - Math.exp(-dt / 0.05)) : cur;
-      return t.drawDy < 0.3 ? 0 : t.drawDy;
-    }
-
     drawToshi(ctx, dt) {
       const t = this.toshi, a = this.anim;
       if (t.grace > 0 && Math.floor(a * 16) % 2 === 0) return;     // blinking after smoke bomb
       if (Art.images.toshiSheet && !t.inVent && !(t.hidden && t.hideKind === 'T')) {   // animated hero sheet
         const [anim, frame] = this.toshiAnim(), S = TCB.TOSHI_SHEET.drawSize;
-        const feetY = (t.hidden ? Math.floor(t.y / T) * T + T - 1 : t.y + 9) + this.wallClearance(dt);
+        // Toshi is always drawn exactly where his hitbox is. (A wall *behind* him — above on screen — is simply
+        // overlapped by his head, which is how top-down 3/4 views read. Shifting the sprite down to "clear" that wall
+        // made him look a whole tile away from where he really was, i.e. inside the walls and doorways below.)
+        const feetY = t.hidden ? Math.floor(t.y / T) * T + T - 1 : t.y + 9;
         if (t.hidden) {                       // the sprite brings its own crate: cover the map's crate tile
           const tx = Math.floor(t.x / T), ty = Math.floor(t.y / T);
           Art.tile(ctx, 'floor', tx * T, ty * T, T, { tx, ty });
