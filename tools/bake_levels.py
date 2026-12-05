@@ -13,7 +13,11 @@ from render_map import tiled, put_decal, disc, L, A, W1
 T=192; OUTPX=64
 
 def decor_key(decor):
-    return '|'.join(f"{d['kind']}:{d['at'][0]},{d['at'][1]}:{int(d.get('rot') or 0)}:{1 if d.get('flip') else 0}" for d in (decor or []))
+    parts=[]
+    for d in (decor or []):
+        ox=float(d.get('ox') or 0); oy=float(d.get('oy') or 0); sc=float(d.get('scale') or 1)
+        parts.append(f"{d['kind']}:{d['at'][0]},{d['at'][1]}:{int(d.get('rot') or 0)}:{1 if d.get('flip') else 0}:{ox:.2f}:{oy:.2f}:{sc:.2f}")
+    return '|'.join(parts)
 
 def sig(rows, decor=None):
     s='\n'.join(rows)
@@ -46,7 +50,13 @@ def load_decor(path):
                 rest=k.group(4)
                 rot=re.search(r"rot:\s*(-?\d+)", rest)
                 flip='flip: true' in rest or 'flip:true' in rest
-                items.append({'kind':k.group(1),'at':(int(k.group(2)),int(k.group(3))),'rot':int(rot.group(1)) if rot else 0,'flip':flip})
+                ox=re.search(r"ox:\s*(-?[0-9.]+)", rest)
+                oy=re.search(r"oy:\s*(-?[0-9.]+)", rest)
+                sc=re.search(r"scale:\s*(-?[0-9.]+)", rest)
+                items.append({'kind':k.group(1),'at':(int(k.group(2)),int(k.group(3))),
+                              'rot':int(rot.group(1)) if rot else 0,'flip':flip,
+                              'ox':float(ox.group(1)) if ox else 0,'oy':float(oy.group(1)) if oy else 0,
+                              'scale':float(sc.group(1)) if sc else 1})
         if items: out[m.group(1)]=items
     return out
 
@@ -196,17 +206,17 @@ def bake(lv):
         pos=(s0,fx*T+int(T*0.22)) if hz else (fx*T+int(T*0.35),s0)
         base.alpha_composite(shd,(pos[0]+3,pos[1]+5)); base.alpha_composite(ri,pos)
     # ---- floor decorations (under crates / vents / the exit so those stay on top)
-    DECOR_SRC={'plant':A/'plant.png','bone':A/'dog_bone.png','fish':A/'fish_bone.png','hydrant':A/'hydrant.png'}
-    DECOR_SCALE={'plant':1.22,'hydrant':1.18,'bone':1.12,'fish':1.22}
+    DECOR_SRC={'plant':A/'plant.png','bone':A/'dog_bone.png','hydrant':A/'hydrant.png'}
+    DECOR_SCALE={'plant':1.22,'hydrant':1.18,'bone':1.12}
     def put_decor(d):
         src=DECOR_SRC.get(d['kind'])
         if not src or not src.exists(): return
         img=L(src)
         if d.get('flip'): img=img.transpose(Image.FLIP_LEFT_RIGHT)
         if d.get('rot'): img=img.rotate(d['rot'], expand=True, resample=Image.BICUBIC)
-        sz=int(T*DECOR_SCALE.get(d['kind'],1.15))
+        sz=int(T*DECOR_SCALE.get(d['kind'],1.15)*float(d.get('scale') or 1))
         sc=sz/max(img.size); img=img.resize((max(1,round(img.width*sc)), max(1,round(img.height*sc))), Image.LANCZOS)
-        i,j=d['at']; cx,cy=int((i+0.5)*T), int((j+0.5)*T + T*0.06)
+        i,j=d['at']; cx=int((i+0.5+float(d.get('ox') or 0))*T); cy=int((j+0.5+float(d.get('oy') or 0))*T + T*0.06)
         sw,sh=max(24,int(img.width*0.45)), max(12,int(img.height*0.16))
         shd=Image.new('RGBA',(sw+24,sh+18),(0,0,0,0))
         ImageDraw.Draw(shd).ellipse([12,6,sw+12,sh+6], fill=(4,18,80,95))

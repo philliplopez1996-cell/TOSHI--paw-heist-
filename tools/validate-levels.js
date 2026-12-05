@@ -93,12 +93,16 @@ LEVELS.forEach((lvl, i) => {
     const [ax, ay] = l.from, [bx, by] = l.to, n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
     for (let k = 0; k <= n; k++) reserved.add((ax + Math.sign(bx - ax) * k) + ',' + (ay + Math.sign(by - ay) * k));
   });
-  const KINDS = { plant: 1, bone: 1, fish: 1, hydrant: 1 };
+  const KINDS = { plant: 1, bone: 1, hydrant: 1 };
   (lvl.decor || []).forEach((d, di) => {
     if (!KINDS[d.kind]) fail(lvl, `decor ${di} has unknown kind '${d.kind}'`);
     const [x, y] = d.at || [];
     if (m[y] == null || m[y][x] !== '.') fail(lvl, `decor ${di} (${d.kind}) must sit on open floor, got '${(m[y] || '')[x]}' at ${x},${y}`);
     if (reserved.has(x + ',' + y)) fail(lvl, `decor ${di} (${d.kind}) at ${x},${y} overlaps a reserved tile (coin, hide, vent, exit, spawn, laser or guard path)`);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = (m[y + dy] || '')[x + dx];
+      if (n && 'CSEV'.includes(n)) fail(lvl, `decor ${di} (${d.kind}) at ${x},${y} is next to '${n}' at ${x + dx},${y + dy}`);
+    }
   });
 
   const FACE = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };

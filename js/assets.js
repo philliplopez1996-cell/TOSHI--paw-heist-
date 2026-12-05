@@ -47,14 +47,12 @@ TCB.ASSET_PATHS = {
   wallTex:   'assets/props/wall_tex.webp',   // pale-blue stone, used around the map
   decorPlant:   'assets/props/plant.webp',
   decorBone:    'assets/props/dog_bone.webp',
-  decorFish:    'assets/props/fish_bone.webp',
   decorHydrant: 'assets/props/hydrant.webp',
 };
 
 TCB.DECOR = {
   plant:   { img: 'decorPlant',   scale: 1.22 },
   bone:    { img: 'decorBone',    scale: 1.12 },
-  fish:    { img: 'decorFish',    scale: 1.22 },
   hydrant: { img: 'decorHydrant', scale: 1.18 },
 };
 
@@ -62,11 +60,11 @@ TCB.DECOR = {
    work/bake.py from levels.js. `sig` is a hash of the level map: if a map is edited and no longer matches,
    the game falls back to drawing tiles in code, so a stale picture can never disagree with the real walls. */
 TCB.LEVEL_BG = {
-  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 2591502168 },
-  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 1816662815 },
-  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 2808620639 },
-  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 3875132069 },
-  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 960250947 },
+  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 1277423157 },
+  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 19510077 },
+  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 3753207739 },
+  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 1721438704 },
+  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 1887694026 },
 };
 
 /* Layout of assets/sprites/toshi-sheet.png: 256x256 frames, one animation per row,
@@ -243,7 +241,7 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     mapSig(level) {
       let s = level.map.join('\n');
       if (level.decor && level.decor.length) {
-        s += '\n' + level.decor.map(d => `${d.kind}:${d.at[0]},${d.at[1]}:${d.rot || 0}:${d.flip ? 1 : 0}`).join('|');
+        s += '\n' + level.decor.map(d => `${d.kind}:${d.at[0]},${d.at[1]}:${d.rot || 0}:${d.flip ? 1 : 0}:${(d.ox || 0).toFixed(2)}:${(d.oy || 0).toFixed(2)}:${(d.scale || 1).toFixed(2)}`).join('|');
       }
       let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return h;
     },
@@ -265,8 +263,8 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     drawDecor(ctx, d, tile) {
       const spec = TCB.DECOR[d.kind], img = spec && this.images[spec.img];
       if (!img) return;
-      const T = tile || TCB.CONFIG.TILE, cx = (d.at[0] + 0.5) * T, cy = (d.at[1] + 0.5) * T + T * 0.06;
-      const sc = spec.scale, w = T * sc * (img.width / Math.max(img.width, img.height)), h = T * sc * (img.height / Math.max(img.width, img.height));
+      const T = tile || TCB.CONFIG.TILE, cx = (d.at[0] + 0.5 + (d.ox || 0)) * T, cy = (d.at[1] + 0.5 + (d.oy || 0)) * T + T * 0.06;
+      const sc = spec.scale * (d.scale || 1), w = T * sc * (img.width / Math.max(img.width, img.height)), h = T * sc * (img.height / Math.max(img.width, img.height));
       ctx.save();
       ctx.translate(cx, cy);
       ctx.fillStyle = 'rgba(4,18,80,0.32)'; this.ellipse(ctx, 1, h * 0.36, Math.max(7, w * 0.32), Math.max(3, h * 0.12)); ctx.fill();
