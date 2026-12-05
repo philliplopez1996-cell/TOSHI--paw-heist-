@@ -67,6 +67,9 @@ TCB.DECOR = {   // top-down sprites (same camera as crates/walls); scale = longe
 /* Pre-rendered level backgrounds (floor, walls, runner, decals, crates, beds, shelves, vents, exit) made by
    work/bake.py from levels.js. `sig` is a hash of the level map: if a map is edited and no longer matches,
    the game falls back to drawing tiles in code, so a stale picture can never disagree with the real walls. */
+/** Add the live version to a file address so phones fetch the new file after an update (see index.html). */
+TCB.v = url => (url && window.TCB_VERSION ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(window.TCB_VERSION) : url);
+
 TCB.LEVEL_BG = {
   'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 2674491344 },
   'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 2107828846 },
@@ -307,7 +310,7 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       for (const id in TCB.LEVEL_BG) {                 // level pictures load quietly in the background
         const img = new Image(); img.decoding = 'async';
         img.onload = () => { this.levelBg[id] = img; (this._bgWait[id] || []).forEach(f => f(img)); delete this._bgWait[id]; };
-        img.src = TCB.LEVEL_BG[id].src;
+        img.src = TCB.v(TCB.LEVEL_BG[id].src);
       }
       const keys = Object.keys(TCB.ASSET_PATHS).filter(k => TCB.ASSET_PATHS[k]);
       let left = keys.length;
@@ -316,7 +319,7 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
         const img = new Image();
         img.onload = () => { this.images[k] = img; if (--left === 0) done(); };
         img.onerror = () => { console.warn('[Art] could not load', TCB.ASSET_PATHS[k], '- using placeholder'); if (--left === 0) done(); };
-        img.src = TCB.ASSET_PATHS[k];
+        img.src = TCB.v(TCB.ASSET_PATHS[k]);
       });
     },
 

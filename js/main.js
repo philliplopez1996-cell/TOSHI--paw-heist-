@@ -311,5 +311,7 @@
   };
 
   window.App = App;
-  window.addEventListener('DOMContentLoaded', () => App.init());
+  // scripts are added by the loader in index.html, so the page may already be ready by now
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => App.init());
+  else App.init();
 })();

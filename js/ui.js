@@ -291,6 +291,7 @@ TCB.UI = {
       <div class="panel small">
         <h2>About</h2>
         <p class="brief-text"><b>Toshi: Cat Burglar</b> is a fan-made game, not affiliated with Toshi.</p>
+        <p class="note">Version ${this.esc(String(window.TCB_VERSION || 'dev'))}</p>
         <p>Sneak through the Dog Syndicate's vaults and take the Toshi treasury back. Made for the Toshi community on Base.</p>
         ${this.backBtn()}
       </div>`);

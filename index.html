@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800;900&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link id="main-css" rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -59,21 +59,43 @@
       }
       window.addEventListener('error', function (e) { report((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
       window.addEventListener('unhandledrejection', function (e) { report('promise: ' + (e.reason && e.reason.message || e.reason)); });
-      window.addEventListener('load', function () { if (!window.App || !window.TCB || !TCB.Game) report('Scripts did not load (App/TCB missing)'); });
+      window.TCB_REPORT = report;
     })();
   </script>
 
-  <!-- Load order matters: config → art → systems → content → game → ui → main -->
-  <script src="js/config.js"></script>
-  <script src="js/assets.js"></script>
-  <script src="js/save.js"></script>
-  <script src="js/input.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/levels.js"></script>
-  <script src="js/online.js"></script>
-  <script src="js/daily.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/main.js"></script>
+  <!-- Loader: always plays the newest version.
+       It asks version.json (never cached) which version is live, then loads every script, the stylesheet and the
+       pictures with ?v=<version> on the end. A new version = new addresses, so phones can't keep using old copies.
+       Bump version.json on every release (tools/stamp-version.sh does it).
+       Load order matters: config → art → systems → content → game → ui → main -->
+  <script>
+    (function () {
+      var FILES = ['config', 'assets', 'save', 'input', 'audio', 'levels', 'online', 'daily', 'game', 'ui', 'main'];
+      var started = false;
+      function boot(v) {
+        if (started) return; started = true;
+        window.TCB_VERSION = v;
+        var css = document.getElementById('main-css'); if (css) css.href = 'css/style.css?v=' + encodeURIComponent(v);
+        var i = 0;
+        (function next() {
+          if (i >= FILES.length) return;
+          var s = document.createElement('script');
+          s.src = 'js/' + FILES[i++] + '.js?v=' + encodeURIComponent(v);
+          s.onload = next;
+          s.onerror = function () { (window.TCB_REPORT || function () {})('Could not load ' + s.src.split('/').pop()); next(); };
+          document.body.appendChild(s);
+        })();
+        setTimeout(function () { if (!window.App || !window.TCB || !TCB.Game) (window.TCB_REPORT || function () {})('Scripts did not load (App/TCB missing)'); }, 12000);
+      }
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', 'version.json?t=' + Date.now(), true);
+        x.timeout = 4000;
+        x.onload = function () { var v = null; try { v = JSON.parse(x.responseText).v; } catch (e) {} boot(v ? String(v) : String(Date.now())); };
+        x.onerror = x.ontimeout = function () { boot(String(Date.now())); };   // offline / no file: just load fresh
+        x.send();
+      } catch (e) { boot(String(Date.now())); }
+    })();
+  </script>
 </body>
 </html>
