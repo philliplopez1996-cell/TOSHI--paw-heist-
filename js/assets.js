@@ -117,7 +117,8 @@ TCB.BEAR_SHEET = {
   lens: { down: [82, 128], up: [128, 112], left: [66, 138], right: [186, 140] },
   feetY: 235,        // where the feet sit inside a frame
   drawSize: 76,      // world units a 256 frame is drawn at (Toshi is 70); Big Dog ×1.25
-  stride: 40,        // world units walked per full 6-frame cycle
+  stride: 28,        // world units walked per full 6-frame cycle (≈10 frames/s at patrol speed: feet don't slide)
+  // every frame is lined up on the sheet: feet on y=235, head centred on x=128 (no sideways drift while walking)
 };
 
 TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
@@ -444,7 +445,11 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
        o: { t, face, boss, stunned, moving }                              */
     drawDog(ctx, x, y, r, o = {}) {
       const t = o.t || 0;
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(ctx, x, y + r * 0.95, r, r * 0.32); ctx.fill();
+      if (this.images.bearSheet) {           // bear: ground shadow sized to his feet, same style as Toshi's
+        const z = o.boss ? 1.25 : 1, fy = y + r * 0.95;
+        ctx.fillStyle = 'rgba(15,22,39,0.3)'; ellipse(ctx, x, fy - 1, 17 * z, 5.5 * z); ctx.fill();
+        ctx.fillStyle = 'rgba(15,22,39,0.22)'; ellipse(ctx, x, fy - 1, 10 * z, 3 * z); ctx.fill();   // darker contact under the feet
+      } else { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(ctx, x, y + r * 0.95, r, r * 0.32); ctx.fill(); }
       const bob = o.moving ? Math.abs(Math.sin(t * 9)) * -1.5 : 0;
       if (this.images.bearSheet && this.drawBear(ctx, x, y, r, o)) {
         if (o.stunned) {      // dizzy stars around the bear's head

@@ -814,15 +814,18 @@
         ctx.closePath(); ctx.fill();
         ctx.strokeStyle = 'rgba(15,22,39,0.35)'; ctx.lineWidth = 1; ctx.stroke();
         // close-sense zone: checkDetection also spots Toshi this close from any angle (even behind the dog), so draw it
-        const cr = Math.min(this.mode.closeSense * T, d.range), M = 16;
+        // Drawn on the floor around the guard's feet (both characters' feet sit 9 units below their centres, so the
+        // ring still shows exactly how close Toshi's feet may get) — centred on the body it looked like a bubble.
+        const cr = Math.min(this.mode.closeSense * T, d.range), M = 24, fy = 9;
         ctx.beginPath();
         for (let i = 0; i < M; i++) {
           const ang = i * 2 * Math.PI / M, r = this.castRay(d.x, d.y, ang, cr);
-          if (i) ctx.lineTo(d.x + Math.cos(ang) * r, d.y + Math.sin(ang) * r); else ctx.moveTo(d.x + Math.cos(ang) * r, d.y + Math.sin(ang) * r);
+          const px = d.x + Math.cos(ang) * r, py = d.y + fy + Math.sin(ang) * r;
+          if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
         }
         ctx.closePath();
-        ctx.fillStyle = `rgba(${col},0.3)`; ctx.fill();
-        ctx.strokeStyle = `rgba(${col},0.5)`; ctx.stroke();
+        ctx.fillStyle = `rgba(${col},0.2)`; ctx.fill();
+        ctx.strokeStyle = `rgba(${col},0.45)`; ctx.stroke();
       }
     }
 
