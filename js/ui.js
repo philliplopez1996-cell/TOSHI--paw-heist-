@@ -51,6 +51,7 @@ TCB.UI = {
 
   /** Animated Toshi previews on menu screens (<canvas data-toshi>). */
   animate(t) {
+    if (!this.screen.firstChild) return;              // no menu on screen (e.g. in a level): skip the per-frame DOM queries
     const tt = this.screen.querySelector('canvas[data-title-toshi]');
     if (tt && TCB.Art.images.titleToshiSheet) {          // Toshi's blink + tail wiggle on the title, looping
       const img = TCB.Art.images.titleToshiSheet, C = TCB.TITLE_TOSHI, cols = Math.max(1, Math.floor(img.width / C.frameW));
@@ -508,7 +509,7 @@ TCB.UI = {
       level: `${this.levelCode(index)} ${TCB.LEVELS[index].name}`,
       lives: `😼 ×${save.lives}`,
       coins: `<i class="coin-ico"></i>${game.collected}/${game.coins.length}`,
-      time: `⏱ ${this.fmt(game.time)}`,
+      time: `⏱ ${this.fmt(game.clock)}`,
       smoke: game.smokes > 0 ? `💨 ×${game.smokes}` : '',
       stance: game.mode.noise ? (game.toshi.hidden ? '🙈' : game.toshi.inVent ? '🕳️' : game.toshi.running ? '👣 loud' : '🤫') : '',
       alert: game.alarmT > 0 ? `🚨 ${Math.ceil(game.alarmT)}` : '',

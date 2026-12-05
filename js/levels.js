@@ -67,7 +67,7 @@ TCB.LEVELS = [
       cameras: [{ at: [19, 2], face: 'left', sweep: 1.0, speed: 0.5 }],
     },
     hints: [
-      { at: [1, 1], r: 2.5, text: 'Drag anywhere to move (WASD / arrow keys on desktop).' },
+      { at: [1, 1], r: 2.5, text: 'Drag anywhere to move (WASD / arrow keys on desktop).', textDesktop: 'Use WASD or arrow keys to move.' },
       { at: [3, 2], r: 1.6, text: 'Grab every Toshi coin — they count toward your paw rating.' },
       { at: [9, 5], r: 1.6, text: 'Guard dog ahead! Stay out of the yellow vision cone.' },
       { at: [14, 4], r: 1.3, text: 'Stand in a box and tap HIDE (Space) to vanish. Move to pop out.' },

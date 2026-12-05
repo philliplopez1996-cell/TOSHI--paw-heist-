@@ -198,6 +198,10 @@
       this.outfit = save.outfits.equipped;
 
       this.time = 0; this.anim = 0;
+      this.clock = 0;                 // real elapsed seconds for the HUD timer + results (this.time is the clamped sim clock)
+      this.frameNo = 0; this.spotFrame = -1; this.spotSoft = false;
+      this.exits = [];
+      for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.grid[y][x] === 'E') this.exits.push({ x, y });
       this.collected = 0;
       this.spotted = false;
       this.state = 'play';            // play | caught | won
@@ -256,9 +260,10 @@
     }
 
     /* ---------------- update ---------------- */
-    update(dt, input) {
+    update(dt, input, realDt) {
       this.anim += dt;
-      this.effects = this.effects.filter(e => (e.t += dt) < e.dur);
+      this.frameNo++;
+      for (let i = this.effects.length - 1; i >= 0; i--) if ((this.effects[i].t += dt) >= this.effects[i].dur) this.effects.splice(i, 1);   // in place: no new array every frame
 
       if (this.state !== 'play') {           // short "BUSTED!" / "ESCAPED!" moment before reporting
         this.stateTimer -= dt;
@@ -271,6 +276,7 @@
       }
 
       this.time += dt;
+      this.clock += realDt != null ? realDt : dt;
       if (this.alarmT > 0) this.alarmT -= dt;
       this.updateLasers();
       this.updateCameras(dt);
@@ -340,7 +346,7 @@
       } else this.stepT = 0;
       const wasVent = t.inVent;
       t.inVent = this.tileAt(t.x, t.y) === 'V';
-      if (t.inVent && !wasVent) { TCB.Sfx.play('squeeze'); this.say('squeeze!', '#9fd3ff'); }
+      if (t.inVent && !wasVent) { TCB.Sfx.play('squeeze'); this.ventLabel(); }
       if (t.grace > 0) t.grace -= dt;
       if (t.oneShot) { t.oneShotT += dt; if (t.oneShotT >= Art.animLength(t.oneShot)) t.oneShot = null; }
       if (t.hidden) t.hideT += dt;
@@ -452,7 +458,7 @@
         if (c.seeing) {
           c.suspicion = Math.min(1, c.suspicion + dt / C.CAMERA.fill);
           if (c.suspicion >= 1) {
-            c.suspicion = 0; c.cd = C.CAMERA.cooldown; this.spotted = true;
+            c.suspicion = 0; c.cd = C.CAMERA.cooldown; this.markSpotted(true);
             this.effects.push({ type: 'text', x: t.x, y: t.y - 28, text: 'CAMERA!', color: '#7fd0ff', t: 0, dur: 1.2 });
             this.raiseAlarm(t.x, t.y, null, C.CAMERA.radio);
           }
@@ -474,6 +480,16 @@
         if (Math.hypot(d.x - shelf.x, d.y - shelf.y) <= radius && d.investigate(this, shelf.x, shelf.y, search)) heard++;
       }
       if (heard) setTimeout(() => TCB.Sfx.play('hmm'), 250);
+    }
+
+    /** "squeeze!" label: shown in the open floor tile next to the vent (north first, then south/west/east), never over the wall or the cat. */
+    ventLabel() {
+      const t = this.toshi, vx = Math.floor(t.x / T), vy = Math.floor(t.y / T);
+      let x = ctr(vx), y = ctr(vy) - T * 0.6;                                  // fallback: just above the vent tile
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        if (DOG_OK.includes(this.tile(vx + dx, vy + dy)) || HIDE.includes(this.tile(vx + dx, vy + dy))) { x = ctr(vx + dx); y = ctr(vy + dy) - (dy > 0 ? 0 : 4); break; }
+      }
+      this.effects.push({ type: 'text', x, y, text: 'squeeze!', color: '#9fd3ff', t: 0, dur: 1.1 });
     }
 
     say(text, color = '#fff') {
@@ -512,7 +528,7 @@
           const before = dog.suspicion;
           dog.suspicion = Math.min(1, dog.suspicion + dt / fill);
           dog.lastSeen = { x: t.x, y: t.y };
-          if (before < D.spottedAt && dog.suspicion >= D.spottedAt) { this.spotted = true; TCB.Sfx.play('alert'); this.playToshi('spotted'); this.raiseAlarm(t.x, t.y, dog); }
+          if (before < D.spottedAt && dog.suspicion >= D.spottedAt) { this.markSpotted(true); TCB.Sfx.play('alert'); this.playToshi('spotted'); this.raiseAlarm(t.x, t.y, dog); }
           if (dog.state !== 'investigate') dog.angle = turnToward(dog.angle, a, C.DOG.turnRate * dt);
           if (dog.suspicion >= 1) { this.caught(dog); return; }
         } else if (dog.suspicion > 0) {
@@ -522,6 +538,13 @@
           dog.suspicion = Math.max(0, dog.suspicion - dt * D.decay * M.decayMul);
         }
       }
+    }
+
+    /** Record that Toshi was spotted this run. `soft` = a guard/camera alert (can be ignored if it lands on the very frame Toshi escapes);
+        a smoke bomb being used is always a real spot. */
+    markSpotted(soft) {
+      if (!this.spotted) { this.spotted = true; this.spotFrame = this.frameNo; this.spotSoft = soft; }
+      else if (!soft) this.spotSoft = false;
     }
 
     checkLasers() {
@@ -536,7 +559,7 @@
       if (this.state !== 'play') return;
       const t = this.toshi;
       if (this.smokes > 0) {                      // free escape!
-        this.smokes--; this.spotted = true;
+        this.smokes--; this.markSpotted(false);
         this.events.onSmoke();
         t.grace = C.SMOKE.graceTime; t.hidden = false; this.hideBlown = false;
         for (const d of this.dogs) {
@@ -570,7 +593,7 @@
     checkHints() {
       const t = this.toshi;
       for (const h of this.hints) {
-        if (!h.shown && Math.hypot(ctr(h.at[0]) - t.x, ctr(h.at[1]) - t.y) < h.r * T) { h.shown = true; this.events.onHint(h.text); }
+        if (!h.shown && Math.hypot(ctr(h.at[0]) - t.x, ctr(h.at[1]) - t.y) < h.r * T) { h.shown = true; this.events.onHint(!TCB.Input.touchMode && h.textDesktop ? h.textDesktop : h.text); }
       }
     }
 
@@ -578,7 +601,15 @@
       const t = this.toshi;
       if (this.tileAt(t.x, t.y) !== 'E') return;
       this.state = 'won'; this.stateTimer = 0.9;
-      this.result = { coins: this.collected, totalCoins: this.coins.length, time: this.time, spotted: this.spotted, par: this.par, mode: this.modeKey };
+      // "spotted" = a guard/camera alert fired at some point *before* the exit. An alert that first crosses the line on the same
+      // frame Toshi steps on the exit doesn't count: he's already gone. Smoke-bomb use and earlier alerts still count.
+      const spotted = this.spotted && !(this.spotSoft && this.spotFrame === this.frameNo);
+      this.result = { coins: this.collected, totalCoins: this.coins.length, time: this.clock, spotted, par: this.par, mode: this.modeKey };
+      // freeze the scene calm so "ESCAPED!" reads cleanly: no alert icons, meters, red cones or alarm tint, no leftover alert popups
+      this.alarmT = 0;
+      for (const d of this.dogs) { d.suspicion = 0; d.seeing = false; d.lastSeen = null; }
+      for (const c of this.cameras) { c.suspicion = 0; c.seeing = false; }
+      this.effects = this.effects.filter(e => e.type !== 'text' || e.text === '+1');
       this.effects.push({ type: 'text', x: t.x, y: t.y - 26, text: 'ESCAPED!', color: '#7dffb0', t: 0, dur: 1, big: true });
       TCB.Sfx.play('win');
     }
@@ -627,9 +658,9 @@
 
       const a = this.anim;
       // exit glow
-      for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.grid[y][x] === 'E') {
+      for (const e of this.exits) {
         ctx.fillStyle = `rgba(24,201,122,${0.18 + 0.14 * Math.sin(a * 4)})`;
-        ctx.fillRect(x * T - 3, y * T - 3, T + 6, T + 6);
+        ctx.fillRect(e.x * T - 3, e.y * T - 3, T + 6, T + 6);
       }
       // shelves' breakables
       for (const s of this.shelves) Art.drawVase(ctx, s.x, s.y - 3, T * 0.8, !s.full);
@@ -644,7 +675,7 @@
       this.drawCameras(ctx);
       this.drawCones(ctx);
       for (const d of this.dogs) this.drawDog(ctx, d);
-      this.drawToshi(ctx);
+      this.drawToshi(ctx, dt);
       if (this.nearShelf && !t.hidden) this.bubble(ctx, this.nearShelf.x, this.nearShelf.y - 22, TCB.Input.touchMode ? 'KNOCK' : 'E: KNOCK');
       else if (this.canHide && !t.hidden) this.bubble(ctx, t.x, t.y - 26, TCB.Input.touchMode ? 'HIDE' : 'SPACE: HIDE');
       this.drawEffects(ctx);
@@ -719,9 +750,10 @@
           const r = this.castRay(d.x, d.y, ang, d.range);
           pts.push(d.x + Math.cos(ang) * r, d.y + Math.sin(ang) * r);
         }
+        const won = this.state === 'won';
         let col = '255,214,46';                                    // calm: yellow  #FFD62E
-        if (d.state === 'investigate' || d.state === 'search') col = '251,131,8';   // curious: orange #FB8308
-        if (d.suspicion > 0) col = '255,45,69';                    // seeing you: red #FF2D45
+        if (!won && (d.state === 'investigate' || d.state === 'search')) col = '251,131,8';   // curious: orange #FB8308
+        if (!won && d.suspicion > 0) col = '255,45,69';            // seeing you: red #FF2D45
         const g = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.range);
         g.addColorStop(0, `rgba(${col},${0.62 + d.suspicion * 0.2})`);
         g.addColorStop(1, `rgba(${col},0.48)`);
@@ -730,12 +762,23 @@
         for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
         ctx.closePath(); ctx.fill();
         ctx.strokeStyle = 'rgba(15,22,39,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+        // close-sense zone: checkDetection also spots Toshi this close from any angle (even behind the dog), so draw it
+        const cr = Math.min(this.mode.closeSense * T, d.range), M = 16;
+        ctx.beginPath();
+        for (let i = 0; i < M; i++) {
+          const ang = i * 2 * Math.PI / M, r = this.castRay(d.x, d.y, ang, cr);
+          if (i) ctx.lineTo(d.x + Math.cos(ang) * r, d.y + Math.sin(ang) * r); else ctx.moveTo(d.x + Math.cos(ang) * r, d.y + Math.sin(ang) * r);
+        }
+        ctx.closePath();
+        ctx.fillStyle = `rgba(${col},0.3)`; ctx.fill();
+        ctx.strokeStyle = `rgba(${col},0.5)`; ctx.stroke();
       }
     }
 
     drawDog(ctx, d) {
       Art.drawDog(ctx, d.x, d.y, d.r, { t: d.t, face: Math.cos(d.angle) < -0.1 ? -1 : 1, boss: d.boss, stunned: d.stun > 0, moving: d.moving });
       // status icon above the head
+      if (this.state === 'won') return;               // escaped: no alert/question icons or meters over the guards
       let icon = null, color = '#fff';
       if (d.suspicion >= C.DETECT.spottedAt) { icon = '!'; color = '#ff4d5e'; }
       else if (d.suspicion > 0 || d.state === 'investigate' || d.state === 'search') { icon = '?'; color = '#ffcf3a'; }
@@ -751,12 +794,31 @@
       }
     }
 
-    drawToshi(ctx) {
+    /** Draw-only: how far to lower Toshi's sprite so his head doesn't draw over a wall tile just above him
+        (the sprite is ~1.4 tiles tall but the hitbox is small). Collision, pathing and vents are untouched. Smoothed so it never pops. */
+    wallClearance(dt) {
+      const t = this.toshi, HEAD = 44;                                          // sprite head-top is ~44 units above the hitbox centre
+      let want = 0;
+      if (!t.hidden && !t.inVent) {
+        const headTop = t.y - HEAD;
+        for (const cx of [t.x - 9, t.x + 9]) {
+          const tx = Math.floor(cx / T);
+          for (let ty = Math.floor(headTop / T); ty <= Math.floor(t.y / T); ty++) {
+            if (this.tile(tx, ty) === '#') want = Math.max(want, (ty + 1) * T - headTop);
+          }
+        }
+      }
+      const cur = t.drawDy || 0;
+      t.drawDy = dt ? cur + (want - cur) * (1 - Math.exp(-dt / 0.05)) : cur;
+      return t.drawDy < 0.3 ? 0 : t.drawDy;
+    }
+
+    drawToshi(ctx, dt) {
       const t = this.toshi, a = this.anim;
       if (t.grace > 0 && Math.floor(a * 16) % 2 === 0) return;     // blinking after smoke bomb
       if (Art.images.toshiSheet && !t.inVent && !(t.hidden && t.hideKind === 'T')) {   // animated hero sheet
         const [anim, frame] = this.toshiAnim(), S = TCB.TOSHI_SHEET.drawSize;
-        const feetY = t.hidden ? Math.floor(t.y / T) * T + T - 1 : t.y + 9;
+        const feetY = (t.hidden ? Math.floor(t.y / T) * T + T - 1 : t.y + 9) + this.wallClearance(dt);
         if (t.hidden) {                       // the sprite brings its own crate: cover the map's crate tile
           const tx = Math.floor(t.x / T), ty = Math.floor(t.y / T);
           Art.tile(ctx, 'floor', tx * T, ty * T, T, { tx, ty });

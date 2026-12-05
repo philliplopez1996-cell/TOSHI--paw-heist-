@@ -50,7 +50,8 @@
 
     /* ---------------- main loop ---------------- */
     loop(now) {
-      const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+      const raw = Math.min(1, (now - (this.last || now)) / 1000);   // real elapsed time (for the on-screen/result timer)
+      const dt = Math.min(0.05, raw);                              // simulation step stays clamped for stability
       this.last = now;
       const t = now / 1000;
 
@@ -61,7 +62,7 @@
 
       if (this.game && ['playing', 'paused', 'busted', 'results'].includes(this.state)) {
         if (this.state === 'playing') {
-          this.game.update(dt, TCB.Input);
+          this.game.update(dt, TCB.Input, raw);
           if (this.state === 'playing') TCB.UI.hud(this.game, this.save, this.levelIndex);
         }
         if (this.game) {                                       // measuring the HUD forces a page layout: twice a second is plenty
