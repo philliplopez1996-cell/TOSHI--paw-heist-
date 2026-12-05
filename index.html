@@ -21,7 +21,45 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800;900&display=swap">
   <link id="main-css" rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body style="background:#0052FE">
+  <!-- Loading screen: plain HTML + inline styles so it shows instantly, before any script, style or picture arrives.
+       TCB_BOOT.set(fraction, label) moves the bar; TCB_BOOT.done() fades it out. -->
+  <div id="boot" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:50;background:radial-gradient(120% 80% at 50% 35%,#1f6bff 0%,#0052FE 45%,#003fd0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#fff;transition:opacity .35s ease">
+    <svg id="boot-paw" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" style="margin-bottom:18px">
+      <g fill="#FFC933" stroke="#0F1627" stroke-width="3">
+        <ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="14" cy="27" rx="6" ry="8"/><ellipse cx="26" cy="17" rx="6" ry="8"/>
+        <ellipse cx="38" cy="17" rx="6" ry="8"/><ellipse cx="50" cy="27" rx="6" ry="8"/>
+      </g>
+    </svg>
+    <div style="font-weight:900;font-size:56px;letter-spacing:2px;line-height:1;text-shadow:0 4px 0 #0F1627">TOSHI</div>
+    <div style="font-weight:800;font-size:20px;letter-spacing:9px;color:#FFC933;margin:10px 0 34px 9px">PAW HEIST</div>
+    <div style="width:min(70vw,280px);height:16px;border-radius:999px;border:3px solid #fff;background:rgba(15,22,39,.35);overflow:hidden;box-sizing:border-box">
+      <div id="boot-bar" style="height:100%;width:4%;border-radius:999px;background:linear-gradient(#FFD95C,#FFB800);transition:width .25s ease"></div>
+    </div>
+    <div id="boot-label" style="margin-top:14px;font-weight:700;font-size:15px;opacity:.9">Sneaking in…</div>
+    <style>
+      #boot-paw { animation: bootPaw 1s ease-in-out infinite; }
+      @keyframes bootPaw { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-8px) rotate(8deg); } }
+      @media (prefers-reduced-motion: reduce) { #boot-paw { animation: none; } }
+    </style>
+  </div>
+  <script>
+    window.TCB_BOOT = {
+      shown: 0,
+      set: function (f, label) {
+        f = Math.max(this.shown, Math.min(1, f)); this.shown = f;
+        var b = document.getElementById('boot-bar'), l = document.getElementById('boot-label');
+        if (b) b.style.width = Math.round(4 + f * 96) + '%';
+        if (l && label) l.textContent = label;
+      },
+      done: function () {
+        var el = document.getElementById('boot'); if (!el) return;
+        this.set(1); el.style.opacity = '0'; el.style.pointerEvents = 'none';
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+      }
+    };
+    setTimeout(function () { var l = document.getElementById('boot-label'); if (l && document.getElementById('boot')) l.textContent = 'Slow connection… still loading'; }, 15000);
+  </script>
   <canvas id="game"></canvas>
 
   <!-- In-game HUD -->
@@ -84,15 +122,16 @@
         if (started) return; started = true;
         window.TCB_VERSION = v;
         var css = document.getElementById('main-css'); if (css) css.href = 'css/style.css?v=' + encodeURIComponent(v);
-        var i = 0;
-        (function next() {
-          if (i >= FILES.length) return;
+        // all scripts download at the same time, but async=false makes them run in this exact order
+        var loadedN = 0;
+        FILES.forEach(function (f) {
           var s = document.createElement('script');
-          s.src = 'js/' + FILES[i++] + '.js?v=' + encodeURIComponent(v);
-          s.onload = next;
-          s.onerror = function () { (window.TCB_REPORT || function () {})('Could not load ' + s.src.split('/').pop()); next(); };
+          s.src = 'js/' + f + '.js?v=' + encodeURIComponent(v);
+          s.async = false;
+          s.onload = function () { loadedN++; if (window.TCB_BOOT) TCB_BOOT.set(loadedN / FILES.length * 0.15, 'Sneaking in…'); };
+          s.onerror = function () { (window.TCB_REPORT || function () {})('Could not load ' + s.src.split('/').pop()); };
           document.body.appendChild(s);
-        })();
+        });
         setTimeout(function () { if (!window.App || !window.TCB || !TCB.Game) (window.TCB_REPORT || function () {})('Scripts did not load (App/TCB missing)'); }, 12000);
       }
       try {

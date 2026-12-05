@@ -799,6 +799,21 @@
       if (baked) this.bg = baked;
     }
 
+    /** The level picture pre-scaled to `pxPerUnit` device pixels per world unit (cached; rebuilt only when the
+        zoom changes, e.g. the phone rotates, or when the real level picture arrives late). */
+    scaledBg(pxPerUnit) {
+      const W = Math.max(1, Math.round(this.w * T * pxPerUnit)), H = Math.max(1, Math.round(this.h * T * pxPerUnit));
+      const c = this._fastBg;
+      if (c && c.width === W && c.height === H && c._src === this.bg) return c;
+      if (W * H > 24e6) return this.bg;                     // absurdly large: just use the original
+      const cv = (c && c.width === W && c.height === H) ? c : document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.drawImage(this.bg, 0, 0, W, H);
+      cv._src = this.bg; this._fastBg = cv;
+      return cv;
+    }
+
     /** Screen-sized picture of the stone surround (cached; rebuilt only when the screen size changes). */
     surround(vw, vh, dpr) {
       const W = Math.ceil(vw * dpr), H = Math.ceil(vh * dpr), c = this._sur;
@@ -841,7 +856,12 @@
       if (mr < vw) strip(mr - 1, 0, vw - mr + 1, vh);
       ctx.save();
       ctx.translate(0, top); ctx.scale(scale, scale); ctx.translate(-this.cam.x, -this.cam.y);
-      ctx.drawImage(this.bg, 0, 0, mapW, mapH);
+      // level picture: a copy pre-scaled to the screen's real pixel size (made once), and only the part on screen is
+      // drawn — resizing the whole big picture every frame was the most expensive thing left in a frame
+      const fast = this.scaledBg(scale * dpr), fk = fast.width / mapW;
+      const vx0 = Math.max(0, this.cam.x - 2), vy0 = Math.max(0, this.cam.y - 2);
+      const vx1 = Math.min(mapW, this.cam.x + vw / scale + 2), vy1 = Math.min(mapH, this.cam.y + (vh - top) / scale + 2);
+      if (vx1 > vx0 && vy1 > vy0) ctx.drawImage(fast, vx0 * fk, vy0 * fk, (vx1 - vx0) * fk, (vy1 - vy0) * fk, vx0, vy0, vx1 - vx0, vy1 - vy0);
       this.drawPropPatches(ctx);
 
       const a = this.anim;

@@ -11,9 +11,9 @@
    ========================================================================= */
 TCB.ASSET_PATHS = {
   // ---- animated hero sprite sheet (takes priority over the single `toshi` image)
-  toshiSheet: 'assets/sprites/toshi-sheet.png',
+  toshiSheet: 'assets/sprites/toshi-sheet.webp',
   // ---- animated guard: the flashlight bear (all guards; Big Dog is drawn bigger)
-  bearSheet:  'assets/sprites/bear-guard-sheet.png',
+  bearSheet:  'assets/sprites/bear-guard-sheet.webp',
 
   // ---- sprites (square PNG, ~128x128, facing right, transparent background)
   toshi:   null,   // e.g. 'assets/sprites/toshi.png'
@@ -305,20 +305,35 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     rr, circle, ellipse, pawPrint, PAL,
 
     /** Load every image listed in ASSET_PATHS, then call done(). */
-    load(done) {
+    /** Load every picture behind the loading screen: sprites, props, the title and all five level pictures.
+        Each one is downloaded AND unpacked (decode) before the game starts, so nothing pops in or stutters later.
+        `progress(fraction)` drives the loading bar. If the level pictures are slow, the game starts anyway
+        once the essentials are in (they keep loading quietly, as before). */
+    load(done, progress) {
       this.levelBg = {};
-      for (const id in TCB.LEVEL_BG) {                 // level pictures load quietly in the background
-        const img = new Image(); img.decoding = 'async';
-        img.onload = () => { this.levelBg[id] = img; (this._bgWait[id] || []).forEach(f => f(img)); delete this._bgWait[id]; };
-        img.src = TCB.v(TCB.LEVEL_BG[id].src);
-      }
       const keys = Object.keys(TCB.ASSET_PATHS).filter(k => TCB.ASSET_PATHS[k]);
-      let left = keys.length;
-      if (!left) return done();
+      const bgIds = Object.keys(TCB.LEVEL_BG);
+      const total = keys.length + bgIds.length;
+      let loaded = 0, essentials = keys.length, finished = false;
+      const ready = img => (img.decode ? img.decode().catch(() => {}) : Promise.resolve());
+      const tick = () => { loaded++; if (progress) progress(loaded / total); };
+      const finish = () => { if (!finished) { finished = true; done(); } };
+      const check = () => { if (essentials === 0 && loaded >= total) finish(); };
+      bgIds.forEach(id => {
+        const img = new Image();
+        img.onload = () => ready(img).then(() => { this.levelBg[id] = img; (this._bgWait[id] || []).forEach(f => f(img)); delete this._bgWait[id]; tick(); check(); });
+        img.onerror = () => { tick(); check(); };
+        img.src = TCB.v(TCB.LEVEL_BG[id].src);
+      });
+      if (!keys.length) { essentials = 0; check(); }
       keys.forEach(k => {
         const img = new Image();
-        img.onload = () => { this.images[k] = img; if (--left === 0) done(); };
-        img.onerror = () => { console.warn('[Art] could not load', TCB.ASSET_PATHS[k], '- using placeholder'); if (--left === 0) done(); };
+        img.onload = () => ready(img).then(() => {
+          this.images[k] = img; tick();
+          if (--essentials === 0) setTimeout(finish, 6000);    // essentials in: don't wait more than 6 s for level pictures
+          check();
+        });
+        img.onerror = () => { console.warn('[Art] could not load', TCB.ASSET_PATHS[k], '- using placeholder'); tick(); if (--essentials === 0) setTimeout(finish, 6000); check(); };
         img.src = TCB.v(TCB.ASSET_PATHS[k]);
       });
     },
@@ -341,12 +356,23 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     },
 
     /** Draw one frame of the hero sheet with the feet at (x, feetY). Returns false if no sheet. */
+    /** One row of a sprite sheet as its own small canvas (made once, on first use).
+        The sheets are huge (Toshi's is 1536×3840 ≈ 24 MB unpacked); drawing out of a picture that big made the
+        browser re-prepare it every frame. Small row pieces stay ready, so each sprite is a cheap copy. */
+    sheetRow(key, row, fh) {
+      const img = this.images[key]; if (!img) return null;
+      const cache = this._rows || (this._rows = {}), list = cache[key] || (cache[key] = []);
+      if (list[row]) return list[row];
+      const c = document.createElement('canvas'); c.width = img.width; c.height = fh;
+      c.getContext('2d').drawImage(img, 0, row * fh, img.width, fh, 0, 0, img.width, fh);
+      return (list[row] = c);
+    },
     drawToshiFrame(ctx, anim, frame, x, feetY, size) {
       const img = this.images.toshiSheet, S = TCB.TOSHI_SHEET, a = S.anims[anim];
       if (!img || !a) return false;
       const f = (a.from || 0) + Math.max(0, Math.min(a.frames - 1, frame));
-      const k = size / S.frame;
-      ctx.drawImage(img, f * S.frame, a.row * S.frame, S.frame, S.frame, x - S.anchorX * k, feetY - S.anchorY * k, size, size);
+      const k = size / S.frame, src = this.sheetRow('toshiSheet', a.row, S.frame);
+      ctx.drawImage(src, f * S.frame, 0, S.frame, S.frame, x - S.anchorX * k, feetY - S.anchorY * k, size, size);
       return true;
     },
     /** Frame number for an animation that has been playing for `t` seconds. */
@@ -543,7 +569,7 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
         }
       }
       ctx.save(); ctx.translate(x, feet - lift); if (tilt) ctx.rotate(tilt); ctx.scale(sx, sy);
-      ctx.drawImage(img, col * B.frameW, row * B.frameH, B.frameW, B.frameH, -S / 2, -B.feetY * k, S, S);
+      ctx.drawImage(this.sheetRow('bearSheet', row, B.frameH), col * B.frameW, 0, B.frameW, B.frameH, -S / 2, -B.feetY * k, S, S);
       ctx.restore();
       return true;
     },

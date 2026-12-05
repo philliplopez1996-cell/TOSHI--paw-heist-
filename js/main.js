@@ -34,10 +34,14 @@
       // menu backdrop: drifting coins
       this.bgCoins = Array.from({ length: 18 }, () => ({ x: Math.random(), y: Math.random(), s: 6 + Math.random() * 8, v: 0.02 + Math.random() * 0.04, p: Math.random() * 6 }));
 
+      const labels = ['Picking the lock…', 'Dodging the guards…', 'Counting Toshi coins…', 'Cracking the vault…'];
       TCB.Art.load(() => {
+        const A = TCB.Art;                         // cut the sprite sheets into row pieces now, behind the loading screen
+        if (A.images.toshiSheet) for (let r = 0; r * TCB.TOSHI_SHEET.frame < A.images.toshiSheet.height; r++) A.sheetRow('toshiSheet', r, TCB.TOSHI_SHEET.frame);
+        if (A.images.bearSheet) for (let r = 0; r * TCB.BEAR_SHEET.frameH < A.images.bearSheet.height; r++) A.sheetRow('bearSheet', r, TCB.BEAR_SHEET.frameH);
         TCB.UI.title();
-        requestAnimationFrame(t => this.loop(t));
-      });
+        requestAnimationFrame(t => { this.loop(t); requestAnimationFrame(() => window.TCB_BOOT && TCB_BOOT.done()); });   // reveal after the first frame is drawn
+      }, f => window.TCB_BOOT && TCB_BOOT.set(0.15 + f * 0.85, labels[Math.min(labels.length - 1, Math.floor(f * labels.length))]));
     },
 
     resize() {
