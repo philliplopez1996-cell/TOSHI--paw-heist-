@@ -11,14 +11,14 @@
      H  shelf with a breakable — stand next to it and KNOCK to distract dogs
      V  vent  — only Toshi fits; dogs can't pass or see into it
 
-   DECOR  { kind: 'plant'|'bone'|'hydrant', at:[x,y], rot?: degrees, flip?: true,
+   DECOR  { kind: 'jar'|'jarTipped'|'bush'|'bushRustled'|'hive'|'hiveBroken', at:[x,y], rot?: degrees, flip?: true,
             ox?, oy?, scale? }
-          Non-blocking floor decorations (plant, bone or hydrant). Drawn in list order
+          Non-blocking floor decorations (bear set: honey jars, berry bushes, beehives; tipped / rustled / broken
+          variants are just for life). Drawn in list order
           (later on top) so stacks and clusters read correctly. ox/oy are tile offsets
           from the tile centre; scale is a size multiplier. They do not change collision
           or pathing. Keep them off coins, vents, lasers, the exit, hide spots, Toshi's
-          start and the tiles guards walk. (Fish skeletons were removed — the guards
-          are becoming bears.)
+          start and the tiles guards walk.
 
    DOGS   { path: [[x,y], ...] }        tile coordinates, x = column, y = row
           optional: speed, range (tiles), fov (deg), wait (s),
@@ -75,12 +75,13 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [19, 2], face: 'left', sweep: 1.0, speed: 0.5 }],
     },
-    decor: [                                                              // lobby: plants tucked in corners, a lone hydrant on the east wall, a bone pile in a corner
-      { kind: 'plant',   at: [1, 9],  ox: 0.03, oy: -0.08, rot: 20 },
-      { kind: 'plant',   at: [2, 9],  ox: 0.02, oy: -0.05, scale: 0.78, rot: -35, flip: true },
-      { kind: 'plant',   at: [18, 1], ox: 0.03, oy: 0.02, rot: -15 },
-      { kind: 'hydrant', at: [18, 5], ox: 0.08, oy: 0, rot: -3 },
-      { kind: 'bone',    at: [8, 9],  ox: 0.03, oy: -0.05, rot: -24 },
+    decor: [                                                              // bear set: honey jars, berry bushes, beehives
+      { kind: 'bush',      at: [18, 1], ox: 0.04, oy: -0.04, rot: 2 },
+      { kind: 'jar',       at: [11, 1], oy: -0.04, rot: 7, flip: true },
+      { kind: 'hive',      at: [1, 9], ox: -0.04, oy: 0.04, rot: -6 },
+      { kind: 'jar',       at: [8, 9], ox: 0.04, oy: 0.04, rot: 4, flip: true },
+      { kind: 'jarTipped', at: [18, 3], ox: 0.04, rot: 10 },
+      { kind: 'bushRustled', at: [1, 3], ox: -0.04, rot: -136 },
     ],
     hints: [
       { at: [1, 1], r: 2.5, text: 'Drag anywhere to move (WASD / arrow keys on desktop).', textDesktop: 'Use WASD or arrow keys to move.' },
@@ -120,11 +121,14 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [21, 2], face: 'left', sweep: 0.7 }],
     },
-    decor: [                                                              // Bone Street: plant in the corner, hydrant + bone pile in the big room
-      { kind: 'plant',   at: [20, 1],  ox: -0.16, oy: 0.16 },
-      { kind: 'plant',   at: [1, 11],  ox: 0.16, oy: -0.10, scale: 0.92, rot: -3 },
-      { kind: 'hydrant', at: [6, 11],  ox: 0.14, oy: -0.08 },
-      { kind: 'bone',    at: [18, 11], ox: 0, oy: -0.10, rot: -24, scale: 0.92 },
+    decor: [                                                              // bear set: honey jars, berry bushes, beehives
+      { kind: 'bush',      at: [20, 1], ox: 0.04, oy: -0.04, rot: -137 },
+      { kind: 'hive',      at: [6, 11], ox: -0.04, oy: 0.04, rot: -7, flip: true },
+      { kind: 'jarTipped', at: [12, 8], ox: 0.04, rot: 4 },
+      { kind: 'bushRustled', at: [1, 7], ox: -0.04, oy: 0.04, rot: -178 },
+      { kind: 'jar',       at: [3, 11], oy: 0.04, rot: -3 },
+      { kind: 'hive',      at: [15, 5], oy: 0.04, rot: 2, flip: true },
+      { kind: 'bush',      at: [14, 11], ox: -0.04, oy: 0.04, rot: 131 },
     ],
     hints: [
       { at: [4, 3], r: 1.4, text: 'Shelf! Tap KNOCK (E) to push the milk bottle off. Nearby dogs will go sniff it out.' },
@@ -169,13 +173,14 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [23, 3], face: 'left', sweep: 0.5, phase: 2 }],   // vault wing only (a hall camera made Pro 1-3 unbeatable in testing)
     },
-    decor: [
-      { kind: 'plant',   at: [6, 1],   ox: -0.08, oy: 0.16, rot: -2 },
-      { kind: 'plant',   at: [5, 1],   ox: 0.12, oy: 0.18, scale: 0.80, rot: 8, flip: true },
-      { kind: 'plant',   at: [1, 4],   ox: 0.16, oy: -0.06, scale: 0.92, rot: 4 },
-      { kind: 'hydrant', at: [18, 12], ox: -0.06, oy: -0.10 },
-      { kind: 'bone',    at: [8, 12],  ox: 0, oy: -0.10, rot: -24 },
-      { kind: 'bone',    at: [8, 12],  ox: 0.26, oy: 0.06, scale: 0.80, rot: 32, flip: true },
+    decor: [                                                              // bear set: honey jars, berry bushes, beehives
+      { kind: 'bush',      at: [6, 1], ox: 0.04, oy: -0.04, rot: 119 },
+      { kind: 'bushRustled', at: [1, 4], ox: -0.04, oy: 0.04, rot: 100 },
+      { kind: 'hive',      at: [8, 1], ox: -0.04, oy: -0.04, rot: 4 },
+      { kind: 'jarTipped', at: [18, 5], ox: 0.04, flip: true },
+      { kind: 'jar',       at: [13, 7], rot: -4 },
+      { kind: 'jar',       at: [7, 12], ox: -0.04, oy: 0.04, rot: -6, flip: true },
+      { kind: 'hive',      at: [18, 12], ox: 0.04, oy: 0.04, rot: -4 },
     ],
     hints: [
       { at: [3, 4], r: 1.5, text: 'Laser tripwire! Beams flicker right before they switch back on.' },
@@ -218,13 +223,14 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [0, 7], face: 'right', sweep: 0.8, speed: 0.5 }, { at: [23, 7], face: 'left', sweep: 0.8, speed: 0.5, phase: 3 }],
     },
-    decor: [                                                              // rooms only — the outer hall is a guard path
-      { kind: 'plant',   at: [7, 3],  ox: -0.08, oy: 0.14, rot: -3 },
-      { kind: 'plant',   at: [5, 3],  ox: 0.10, oy: 0.16, scale: 0.80, rot: 7, flip: true },
-      { kind: 'plant',   at: [7, 11], ox: -0.10, oy: -0.12, scale: 0.92, rot: 3 },
-      { kind: 'hydrant', at: [20, 6], ox: -0.14 },
-      { kind: 'bone',    at: [9, 3],  ox: 0.10, oy: 0.14, rot: -20, scale: 0.92 },
-      { kind: 'bone',    at: [9, 3],  ox: 0.32, oy: 0.22, scale: 0.74, rot: 38, flip: true },
+    decor: [                                                              // bear set: honey jars, berry bushes, beehives
+      { kind: 'bush',      at: [7, 3], ox: 0.04, oy: -0.04, rot: 99 },
+      { kind: 'hive',      at: [9, 3], ox: -0.04, oy: -0.04, rot: -7, flip: true },
+      { kind: 'jarTipped', at: [14, 4], ox: 0.04, rot: 6 },
+      { kind: 'jar',       at: [18, 5], flip: true },
+      { kind: 'bushRustled', at: [7, 11], ox: 0.04, oy: 0.04, rot: 134 },
+      { kind: 'bush',      at: [9, 11], ox: -0.04, oy: 0.04, rot: 130 },
+      { kind: 'hive',      at: [16, 11], ox: -0.04, oy: 0.04, rot: -1 },
     ],
     hints: [
       { at: [1, 1], r: 1.5, text: 'Two hallway guards. Duck into a vent or a room — fast!' },
@@ -274,14 +280,14 @@ TCB.LEVELS = [
       cameras: [{ at: [27, 2], face: 'left', sweep: 0.6 }],             // office only (a gallery camera over the one kennel door was unfair)
       dogs: [{ path: [[1, 6], [5, 6], [5, 8], [1, 8]], speed: 45, range: 3.5 }],
     },
-    decor: [                                                              // vault: hydrant + bone piles, a plant in the office corner
-      { kind: 'hydrant', at: [7, 1],   oy: 0.18 },
-      { kind: 'bone',    at: [21, 1],  ox: -0.08, oy: 0.16, rot: -18, scale: 0.92 },
-      { kind: 'bone',    at: [21, 1],  ox: 0.18, oy: 0.24, scale: 0.74, rot: 30, flip: true },
-      { kind: 'hydrant', at: [26, 4],  ox: -0.14, oy: -0.10, flip: true },
-      { kind: 'bone',    at: [5, 15],  ox: -0.06, oy: -0.08, rot: -22, scale: 0.95 },
-      { kind: 'bone',    at: [5, 15],  ox: 0.20, oy: 0.06, rot: 28, scale: 0.76, flip: true },
-      { kind: 'plant',   at: [26, 14], ox: -0.16, oy: -0.12, scale: 0.95, rot: 4 },
+    decor: [                                                              // bear set: honey jars, berry bushes, beehives
+      { kind: 'bush',      at: [5, 1], ox: 0.04, oy: -0.04 },
+      { kind: 'hive',      at: [7, 1], ox: -0.04, oy: -0.04, rot: 1, flip: true },
+      { kind: 'jarTipped', at: [13, 4], oy: 0.04, rot: -5 },
+      { kind: 'bush',      at: [21, 1], ox: 0.04, oy: -0.04, rot: 150 },
+      { kind: 'hiveBroken', at: [26, 3], ox: 0.04, rot: -3, scale: 1.25 },
+      { kind: 'jar',       at: [1, 15], ox: -0.04, oy: 0.04, rot: 2, flip: true },
+      { kind: 'bushRustled', at: [8, 14], oy: 0.04, rot: 39 },
     ],
     hints: [
       { at: [1, 13], r: 1.5, text: 'Big Dog\'s office is in the top-right. Rumor says a vent leads straight in…' },

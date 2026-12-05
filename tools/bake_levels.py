@@ -11,7 +11,6 @@ import render_live as rl
 from sprites import shadow
 from render_map import tiled, put_decal, disc, L, A, W1
 T=192; OUTPX=64
-GROUNDED={'kibble-bank'}   # levels using the new top-down grounded decor art (others still the first-pass sprites until approved)
 
 def decor_key(decor):
     parts=[]
@@ -208,27 +207,12 @@ def bake(lv):
         pos=(s0,fx*T+int(T*0.22)) if hz else (fx*T+int(T*0.35),s0)
         base.alpha_composite(shd,(pos[0]+3,pos[1]+5)); base.alpha_composite(ri,pos)
     # ---- floor decorations (under crates / vents / the exit so those stay on top)
-    DECOR_SRC={'plant':A/'plant.png','bone':A/'dog_bone.png','hydrant':A/'hydrant.png'}
-    DECOR_SCALE={'plant':1.22,'hydrant':1.18,'bone':1.12}
-    def put_decor(d):
-        src=DECOR_SRC.get(d['kind'])
-        if not src or not src.exists(): return
-        img=L(src)
-        if d.get('flip'): img=img.transpose(Image.FLIP_LEFT_RIGHT)
-        if d.get('rot'): img=img.rotate(d['rot'], expand=True, resample=Image.BICUBIC)
-        sz=int(T*DECOR_SCALE.get(d['kind'],1.15)*float(d.get('scale') or 1))
-        sc=sz/max(img.size); img=img.resize((max(1,round(img.width*sc)), max(1,round(img.height*sc))), Image.LANCZOS)
-        i,j=d['at']; cx=int((i+0.5+float(d.get('ox') or 0))*T); cy=int((j+0.5+float(d.get('oy') or 0))*T + T*0.06)
-        sw,sh=max(24,int(img.width*0.45)), max(12,int(img.height*0.16))
-        shd=Image.new('RGBA',(sw+24,sh+18),(0,0,0,0))
-        ImageDraw.Draw(shd).ellipse([12,6,sw+12,sh+6], fill=(4,18,80,95))
-        shd=shd.filter(ImageFilter.GaussianBlur(7))
-        base.alpha_composite(shd,(cx-shd.width//2, cy+int(img.height*0.32)-shd.height//2))
-        base.alpha_composite(img,(cx-img.width//2, cy-img.height//2))
-    # ---- grounded top-down decor (hydrant / plant / bone pile): same camera as crates and walls, graded to the scene,
+    # ---- bear decor (honey jars, berry bushes, beehives): top-down like the crates and walls, graded to the scene,
     #      ambient occlusion + short cast shadow in the wall-shadow direction, wall shadow falling on props that touch walls
-    GSRC={'plant':'plant_top.png','hydrant':'hydrant_top.png','bone':'bonepile_top.png'}
-    GSIZE={'plant':0.90,'hydrant':0.86,'bone':0.86}          # fraction of a tile (longest side), crates are ~0.8
+    # kind -> (file, size as a fraction of a tile along the longest side, AO footprint start (0=top..1=bottom), cast-shadow strength)
+    GSPEC={'jar':('jar.png',0.88,0.55,0.55),'jarTipped':('jarTipped.png',1.00,0.55,0.50),
+           'bush':('bush.png',1.00,0.22,0.50),'bushRustled':('bushRustled.png',1.10,0.22,0.46),
+           'hive':('hive.png',0.90,0.55,0.55),'hiveBroken':('hiveBroken.png',1.00,0.50,0.48)}
     def grade(img):
         a=np.array(img).astype(np.float32); rgb=a[...,:3]
         g=rgb.mean(2,keepdims=True); rgb=g+(rgb-g)*0.86                         # a touch less saturated than the raw art
@@ -236,10 +220,10 @@ def bake(lv):
         rgb*=np.array([0.97,0.985,1.03],np.float32)
         a[...,:3]=np.clip(rgb,0,255); return Image.fromarray(a.astype(np.uint8),'RGBA')
     def put_grounded(d):
-        kind=d['kind']; src=REPO/'tools'/'decor-src'/GSRC[kind]
+        kind=d['kind']; fn,gsz,fp0,gcast=GSPEC[kind]; src=REPO/'tools'/'decor-src'/fn
         img=Image.open(src).convert('RGBA')
         if d.get('flip'): img=img.transpose(Image.FLIP_LEFT_RIGHT)
-        sz=int(T*GSIZE[kind]*float(d.get('scale') or 1)); sc=sz/max(img.size)      # size first, then rotate (rotation must not shrink it)
+        sz=int(T*gsz*float(d.get('scale') or 1)); sc=sz/max(img.size)      # size first, then rotate (rotation must not shrink it)
         img=img.resize((max(1,round(img.width*sc)),max(1,round(img.height*sc))),Image.LANCZOS)
         if d.get('rot'): img=img.rotate(-d['rot'], expand=True, resample=Image.BICUBIC)
         img=grade(img)
@@ -248,15 +232,11 @@ def bake(lv):
         pad=int(T*0.5); lay=Image.new('RGBA',(img.width+pad*2,img.height+pad*2),(0,0,0,0)); ox_,oy_=pad,pad
         al=img.split()[3]
         sil=Image.new('L',lay.size,0); sil.paste(al,(ox_,oy_))
-        flat=(kind=='bone')
-        if flat:   # lying flat: tight contact shadow hugging the bones, tiny offset
-            sh1=sil.filter(ImageFilter.GaussianBlur(T*0.022)); off=(int(T*0.025),int(T*0.04)); amt=0.62
-            ao=sil.filter(ImageFilter.GaussianBlur(T*0.07)); aoamt=0.30
-        else:      # upright: short cast shadow down-right (same direction as wall shadows) + AO ring at the base
-            sh1=sil.filter(ImageFilter.GaussianBlur(T*0.04)); off=(int(T*0.10),int(T*0.14)); amt=0.60
-            fp=Image.new('L',lay.size,0); fw,fh2=img.width,img.height
-            ImageDraw.Draw(fp).ellipse([ox_+fw*0.02,oy_+fh2*(0.58 if kind=='hydrant' else 0.5),ox_+fw*0.98,oy_+fh2*1.06],fill=255)
-            ao=fp.filter(ImageFilter.GaussianBlur(T*0.07)); aoamt=0.55
+        # short cast shadow down-right (same direction as the wall shadows) + soft ambient occlusion on the floor around the base
+        sh1=sil.filter(ImageFilter.GaussianBlur(T*0.04)); off=(int(T*0.10),int(T*0.14)); amt=gcast
+        fp=Image.new('L',lay.size,0); fw,fh2=img.width,img.height
+        ImageDraw.Draw(fp).ellipse([ox_+fw*0.04,oy_+fh2*fp0,ox_+fw*0.96,oy_+fh2*1.05],fill=255)
+        ao=fp.filter(ImageFilter.GaussianBlur(T*0.07)); aoamt=0.55
         col=Image.new('RGBA',lay.size,(3,12,52,255))
         # AO first (soft, centred), then cast shadow (offset), then the sprite
         m_ao=ao.point(lambda v:int(v*aoamt)); lay.paste(col,(0,0),m_ao)
@@ -285,7 +265,7 @@ def bake(lv):
         la=np.array(lay).astype(np.float32); la[...,3]*=fm; lay=Image.fromarray(la.astype(np.uint8),'RGBA')
         base.alpha_composite(lay,(x0-pad,y0-pad)) if (x0-pad>=0 and y0-pad>=0 and x0-pad+lay.width<=Wp and y0-pad+lay.height<=Hp) else base.paste(lay,(x0-pad,y0-pad),lay)
     for d in (lv.get('decor') or []):
-        (put_grounded if lv.get('id') in GROUNDED else put_decor)(d)
+        put_grounded(d)
 
     # ---- static props
     def put(img,i,j,scale=1.0,sh=True):

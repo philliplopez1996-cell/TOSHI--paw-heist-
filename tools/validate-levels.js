@@ -93,7 +93,7 @@ LEVELS.forEach((lvl, i) => {
     const [ax, ay] = l.from, [bx, by] = l.to, n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
     for (let k = 0; k <= n; k++) reserved.add((ax + Math.sign(bx - ax) * k) + ',' + (ay + Math.sign(by - ay) * k));
   });
-  const KINDS = { plant: 1, bone: 1, hydrant: 1 };
+  const KINDS = { jar: 1, jarTipped: 1, bush: 1, bushRustled: 1, hive: 1, hiveBroken: 1 };
   (lvl.decor || []).forEach((d, di) => {
     if (!KINDS[d.kind]) fail(lvl, `decor ${di} has unknown kind '${d.kind}'`);
     const [x, y] = d.at || [];

@@ -45,26 +45,32 @@ TCB.ASSET_PATHS = {
   laserPost: 'assets/props/laser_post.webp',
   camera:    'assets/props/camera.webp',
   wallTex:   'assets/props/wall_tex.webp',   // pale-blue stone, used around the map
-  decorPlant:   'assets/props/plant.webp',
-  decorBone:    'assets/props/dog_bone.webp',
-  decorHydrant: 'assets/props/hydrant.webp',
+  decorJar:         'assets/props/jar.webp',            // bear decor: honey jar, tipped honey jar
+  decorJarTipped:   'assets/props/jarTipped.webp',
+  decorBush:        'assets/props/bush.webp',           // berry bush, rustled bush
+  decorBushRustled: 'assets/props/bushRustled.webp',
+  decorHive:        'assets/props/hive.webp',           // beehive, broken beehive
+  decorHiveBroken:  'assets/props/hiveBroken.webp',
 };
 
-TCB.DECOR = {   // top-down sprites (same camera as crates/walls); scale = longest side in tiles
-  plant:   { img: 'decorPlant',   scale: 0.90 },
-  bone:    { img: 'decorBone',    scale: 0.86, flat: true },   // a small bone pile lying flat
-  hydrant: { img: 'decorHydrant', scale: 0.86 },
+TCB.DECOR = {   // top-down sprites (same camera as crates/walls); scale = longest side in tiles. Mirrors tools/bake_levels.py GSPEC
+  jar:         { img: 'decorJar',         scale: 0.88, ao: 0.55 },
+  jarTipped:   { img: 'decorJarTipped',   scale: 1.00, ao: 0.55 },
+  bush:        { img: 'decorBush',        scale: 1.00, ao: 0.22 },
+  bushRustled: { img: 'decorBushRustled', scale: 1.10, ao: 0.22 },
+  hive:        { img: 'decorHive',        scale: 0.90, ao: 0.55 },
+  hiveBroken:  { img: 'decorHiveBroken',  scale: 1.00, ao: 0.50 },
 };
 
 /* Pre-rendered level backgrounds (floor, walls, runner, decals, crates, beds, shelves, vents, exit) made by
    work/bake.py from levels.js. `sig` is a hash of the level map: if a map is edited and no longer matches,
    the game falls back to drawing tiles in code, so a stale picture can never disagree with the real walls. */
 TCB.LEVEL_BG = {
-  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 2456329172 },
-  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 2551360949 },
-  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 3135267470 },
-  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 3609313304 },
-  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 3398901960 },
+  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 2674491344 },
+  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 2107828846 },
+  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 2587619810 },
+  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 2961714955 },
+  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 2018618805 },
 };
 
 /* Layout of assets/sprites/toshi-sheet.png: 256x256 frames, one animation per row,
@@ -259,7 +265,7 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       if (this._pat && this._patCtx === ctx) return this._pat;
       this._patCtx = ctx; this._pat = ctx.createPattern(this.images.wallTex, 'repeat'); return this._pat;
     },
-    /** Non-blocking floor decoration (plant, bone, fish skeleton, hydrant) with a soft contact shadow. */
+    /** Non-blocking floor decoration (bear set: honey jars, berry bushes, beehives) with a soft contact shadow. */
     drawDecor(ctx, d, tile) {
       const spec = TCB.DECOR[d.kind], img = spec && this.images[spec.img];
       if (!img) return;
@@ -267,10 +273,9 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       const sc = spec.scale * (d.scale || 1) * T / Math.max(img.width, img.height), w = img.width * sc, h = img.height * sc;
       ctx.save();
       ctx.translate(cx, cy);
-      // contact shadow: tight for things lying flat, soft base + short cast shadow (down-right, like the walls) for upright ones
-      ctx.fillStyle = spec.flat ? 'rgba(3,12,52,0.40)' : 'rgba(3,12,52,0.30)';
-      if (spec.flat) this.ellipse(ctx, 1, 1.5, w * 0.42, h * 0.36); else this.ellipse(ctx, T * 0.05, h * 0.30, w * 0.50, h * 0.26);
-      ctx.fill();
+      // soft base shadow on the floor (AO) + short cast shadow down-right, like the walls
+      ctx.fillStyle = 'rgba(3,12,52,0.30)';
+      this.ellipse(ctx, T * 0.06, h * (spec.ao - 0.5 + 0.3), w * 0.50, h * 0.26); ctx.fill();
       if (d.rot) ctx.rotate(d.rot * Math.PI / 180);
       if (d.flip) ctx.scale(-1, 1);
       ctx.drawImage(img, -w / 2, -h / 2, w, h);
