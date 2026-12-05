@@ -45,17 +45,28 @@ TCB.ASSET_PATHS = {
   laserPost: 'assets/props/laser_post.webp',
   camera:    'assets/props/camera.webp',
   wallTex:   'assets/props/wall_tex.webp',   // pale-blue stone, used around the map
+  decorPlant:   'assets/props/plant.webp',
+  decorBone:    'assets/props/dog_bone.webp',
+  decorFish:    'assets/props/fish_bone.webp',
+  decorHydrant: 'assets/props/hydrant.webp',
+};
+
+TCB.DECOR = {
+  plant:   { img: 'decorPlant',   scale: 1.22 },
+  bone:    { img: 'decorBone',    scale: 1.12 },
+  fish:    { img: 'decorFish',    scale: 1.22 },
+  hydrant: { img: 'decorHydrant', scale: 1.18 },
 };
 
 /* Pre-rendered level backgrounds (floor, walls, runner, decals, crates, beds, shelves, vents, exit) made by
    work/bake.py from levels.js. `sig` is a hash of the level map: if a map is edited and no longer matches,
    the game falls back to drawing tiles in code, so a stale picture can never disagree with the real walls. */
 TCB.LEVEL_BG = {
-  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 3927672562 },
-  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 2532334715 },
-  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 3439187937 },
-  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 25387576 },
-  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 4275196866 },
+  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 2591502168 },
+  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 1816662815 },
+  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 2808620639 },
+  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 3875132069 },
+  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 960250947 },
 };
 
 /* Layout of assets/sprites/toshi-sheet.png: 256x256 frames, one animation per row,
@@ -228,12 +239,18 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
   /* --- the Art API used by the game ------------------------------------ */
   TCB.Art = {
     images: {}, _bgWait: {},
-    /** Map signature (same djb2-xor as work/bake.py). */
-    mapSig(rows) { let h = 5381; const s = rows.join('\n'); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return h; },
+    /** Map + decor signature (same djb2-xor as tools/bake_levels.py). */
+    mapSig(level) {
+      let s = level.map.join('\n');
+      if (level.decor && level.decor.length) {
+        s += '\n' + level.decor.map(d => `${d.kind}:${d.at[0]},${d.at[1]}:${d.rot || 0}:${d.flip ? 1 : 0}`).join('|');
+      }
+      let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return h;
+    },
     /** Baked background for a level, or null. If it's still loading, `later(img)` is called when it arrives. */
     levelBackground(level, later) {
       const e = TCB.LEVEL_BG[level.id];
-      if (!e || this.mapSig(level.map) !== e.sig) return null;
+      if (!e || this.mapSig(level) !== e.sig) return null;
       if (this.levelBg && this.levelBg[level.id]) return this.levelBg[level.id];
       (this._bgWait[level.id] = this._bgWait[level.id] || []).push(later);
       return null;
@@ -243,6 +260,20 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       if (!this.images.wallTex) return null;
       if (this._pat && this._patCtx === ctx) return this._pat;
       this._patCtx = ctx; this._pat = ctx.createPattern(this.images.wallTex, 'repeat'); return this._pat;
+    },
+    /** Non-blocking floor decoration (plant, bone, fish skeleton, hydrant) with a soft contact shadow. */
+    drawDecor(ctx, d, tile) {
+      const spec = TCB.DECOR[d.kind], img = spec && this.images[spec.img];
+      if (!img) return;
+      const T = tile || TCB.CONFIG.TILE, cx = (d.at[0] + 0.5) * T, cy = (d.at[1] + 0.5) * T + T * 0.06;
+      const sc = spec.scale, w = T * sc * (img.width / Math.max(img.width, img.height)), h = T * sc * (img.height / Math.max(img.width, img.height));
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = 'rgba(4,18,80,0.32)'; this.ellipse(ctx, 1, h * 0.36, Math.max(7, w * 0.32), Math.max(3, h * 0.12)); ctx.fill();
+      if (d.rot) ctx.rotate(d.rot * Math.PI / 180);
+      if (d.flip) ctx.scale(-1, 1);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.restore();
     },
     rr, circle, ellipse, pawPrint, PAL,
 

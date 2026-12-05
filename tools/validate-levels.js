@@ -75,6 +75,32 @@ LEVELS.forEach((lvl, i) => {
     }
   });
 
+  const reserved = new Set();
+  m.forEach((row, y) => [...row].forEach((c, x) => { if ('SHCBTEV'.includes(c)) reserved.add(x + ',' + y); }));
+  [...(lvl.dogs || []), ...((lvl.pro || {}).dogs || [])].forEach(d => {
+    const path = d.path;
+    path.forEach(([x, y]) => reserved.add(x + ',' + y));
+    const seq = path.length > 1 ? path.concat([path[0]]) : path;
+    for (let i = 0; i < seq.length - 1; i++) {
+      let [x, y] = seq[i], [tx, ty] = seq[i + 1];
+      while (x !== tx || y !== ty) {
+        if (x < tx) x++; else if (x > tx) x--; else if (y < ty) y++; else y--;
+        reserved.add(x + ',' + y);
+      }
+    }
+  });
+  (lvl.lasers || []).forEach(l => {
+    const [ax, ay] = l.from, [bx, by] = l.to, n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+    for (let k = 0; k <= n; k++) reserved.add((ax + Math.sign(bx - ax) * k) + ',' + (ay + Math.sign(by - ay) * k));
+  });
+  const KINDS = { plant: 1, bone: 1, fish: 1, hydrant: 1 };
+  (lvl.decor || []).forEach((d, di) => {
+    if (!KINDS[d.kind]) fail(lvl, `decor ${di} has unknown kind '${d.kind}'`);
+    const [x, y] = d.at || [];
+    if (m[y] == null || m[y][x] !== '.') fail(lvl, `decor ${di} (${d.kind}) must sit on open floor, got '${(m[y] || '')[x]}' at ${x},${y}`);
+    if (reserved.has(x + ',' + y)) fail(lvl, `decor ${di} (${d.kind}) at ${x},${y} overlaps a reserved tile (coin, hide, vent, exit, spawn, laser or guard path)`);
+  });
+
   const FACE = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   (pro.cameras || []).forEach((c, ci) => {
     const [x, y] = c.at, f = FACE[c.face];

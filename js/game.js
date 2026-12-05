@@ -634,6 +634,7 @@
         });
       }
       this.bg = cv;
+      if (this.def.decor) for (const d of this.def.decor) Art.drawDecor(ctx, d, T);   // also used if the baked picture is missing or stale
       // rendered look: use the pre-baked level picture when it matches this map (swap in when it finishes loading)
       const baked = Art.levelBackground(this.def, img => { this.bg = img; });
       if (baked) this.bg = baked;

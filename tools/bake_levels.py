@@ -12,12 +12,43 @@ from sprites import shadow
 from render_map import tiled, put_decal, disc, L, A, W1
 T=192; OUTPX=64
 
-def sig(rows):
+def decor_key(decor):
+    return '|'.join(f"{d['kind']}:{d['at'][0]},{d['at'][1]}:{int(d.get('rot') or 0)}:{1 if d.get('flip') else 0}" for d in (decor or []))
+
+def sig(rows, decor=None):
+    s='\n'.join(rows)
+    if decor: s += '\n' + decor_key(decor)
     h=5381
-    for ch in '\n'.join(rows): h=((h*33) ^ ord(ch)) & 0xFFFFFFFF
+    for ch in s: h=((h*33) ^ ord(ch)) & 0xFFFFFFFF
     return h
 
 def jhash(x,y): return (((x*73856093) ^ (y*19349663)) & 0xFFFFFFFF)
+
+def load_decor(path):
+    """Read decor: [] blocks from levels.js, keyed by level id."""
+    import re
+    txt=Path(path).read_text(); out={}
+    ids=list(re.finditer(r"id:\s*'([^']+)'", txt))
+    for n,m in enumerate(ids):
+        end=ids[n+1].start() if n+1<len(ids) else len(txt)
+        chunk=txt[m.end():end]
+        items=[]
+        dm=re.search(r"decor:\s*\[", chunk)
+        if dm:
+            i=chunk.index('[', dm.start()); depth=0; end=None
+            for j in range(i, len(chunk)):
+                if chunk[j]=='[': depth+=1
+                elif chunk[j]==']':
+                    depth-=1
+                    if depth==0: end=j; break
+            body=chunk[i+1:end] if end is not None else ''
+            for k in re.finditer(r"kind:\s*'(\w+)'\s*,\s*at:\s*\[(\d+)\s*,\s*(\d+)\]([^}]*)", body):
+                rest=k.group(4)
+                rot=re.search(r"rot:\s*(-?\d+)", rest)
+                flip='flip: true' in rest or 'flip:true' in rest
+                items.append({'kind':k.group(1),'at':(int(k.group(2)),int(k.group(3))),'rot':int(rot.group(1)) if rot else 0,'flip':flip})
+        if items: out[m.group(1)]=items
+    return out
 
 def bake(lv):
     rows=lv['rows']; R=len(rows); Cc=len(rows[0]); Wp,Hp=Cc*T,R*T
@@ -164,6 +195,26 @@ def bake(lv):
         shd=Image.new('RGBA',ri.size,(0,0,0,0)); shd.putalpha(ri.split()[3].point(lambda v:int(v*0.45))); shd=shd.filter(ImageFilter.GaussianBlur(4))
         pos=(s0,fx*T+int(T*0.22)) if hz else (fx*T+int(T*0.35),s0)
         base.alpha_composite(shd,(pos[0]+3,pos[1]+5)); base.alpha_composite(ri,pos)
+    # ---- floor decorations (under crates / vents / the exit so those stay on top)
+    DECOR_SRC={'plant':A/'plant.png','bone':A/'dog_bone.png','fish':A/'fish_bone.png','hydrant':A/'hydrant.png'}
+    DECOR_SCALE={'plant':1.22,'hydrant':1.18,'bone':1.12,'fish':1.22}
+    def put_decor(d):
+        src=DECOR_SRC.get(d['kind'])
+        if not src or not src.exists(): return
+        img=L(src)
+        if d.get('flip'): img=img.transpose(Image.FLIP_LEFT_RIGHT)
+        if d.get('rot'): img=img.rotate(d['rot'], expand=True, resample=Image.BICUBIC)
+        sz=int(T*DECOR_SCALE.get(d['kind'],1.15))
+        sc=sz/max(img.size); img=img.resize((max(1,round(img.width*sc)), max(1,round(img.height*sc))), Image.LANCZOS)
+        i,j=d['at']; cx,cy=int((i+0.5)*T), int((j+0.5)*T + T*0.06)
+        sw,sh=max(24,int(img.width*0.45)), max(12,int(img.height*0.16))
+        shd=Image.new('RGBA',(sw+24,sh+18),(0,0,0,0))
+        ImageDraw.Draw(shd).ellipse([12,6,sw+12,sh+6], fill=(4,18,80,95))
+        shd=shd.filter(ImageFilter.GaussianBlur(7))
+        base.alpha_composite(shd,(cx-shd.width//2, cy+int(img.height*0.32)-shd.height//2))
+        base.alpha_composite(img,(cx-img.width//2, cy-img.height//2))
+    for d in (lv.get('decor') or []): put_decor(d)
+
     # ---- static props
     def put(img,i,j,scale=1.0,sh=True):
         s_=shadow(img,dy=16,blur=12,a=120) if sh else img
@@ -178,13 +229,16 @@ def bake(lv):
     for (ei,ej) in exits:
         gl=Image.new('RGBA',(Wp,Hp),(0,0,0,0)); ImageDraw.Draw(gl).rounded_rectangle([ei*T-T*0.12,ej*T-T*0.12,(ei+1)*T+T*0.12,(ej+1)*T+T*0.12],int(T*0.25),fill=(90,255,190,150))
         base.alpha_composite(gl.filter(ImageFilter.GaussianBlur(T*0.10))); put(P['exit_door'],ei,ej,1.0,sh=False)
-    return base.resize((Cc*OUTPX,R*OUTPX),Image.LANCZOS).convert('RGB'), sig(rows)
+    return base.resize((Cc*OUTPX,R*OUTPX),Image.LANCZOS).convert('RGB'), sig(rows, lv.get('decor'))
 
 if __name__=='__main__':
-    levels=rl.parse_levels(REPO/'js/levels.js')
+    src=REPO/'js/levels.js'
+    levels=rl.parse_levels(src)
+    dec=load_decor(src)
     out=REPO/'assets/levels'; out.mkdir(exist_ok=True)
     man=[]
     for lv in levels:
-        im,s=bake(lv); p=out/f"{lv['id']}.webp"; im.save(p,'WEBP',quality=82,method=6)
-        man.append((lv['id'],s)); print(lv['id'],im.size,s,p.stat().st_size//1024,'KB')
+        lv['decor']=dec.get(lv['id']) or []
+        im,sg=bake(lv); p=out/f"{lv['id']}.webp"; im.save(p,'WEBP',quality=82,method=6)
+        man.append((lv['id'],sg,len(lv['decor']))); print(lv['id'],im.size,'sig',sg,'decor',len(lv['decor']),p.stat().st_size//1024,'KB')
     print('MANIFEST',man)

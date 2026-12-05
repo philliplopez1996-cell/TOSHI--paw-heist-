@@ -11,6 +11,11 @@
      H  shelf with a breakable — stand next to it and KNOCK to distract dogs
      V  vent  — only Toshi fits; dogs can't pass or see into it
 
+   DECOR  { kind: 'plant'|'bone'|'fish'|'hydrant', at:[x,y], rot?: degrees, flip?: true }
+          Non-blocking floor decorations (a plant, dog bone, fish skeleton or fire hydrant).
+          They do not change collision or pathing. Keep them off coins, vents, lasers,
+          the exit, hide spots, Toshi's start and the tiles guards walk.
+
    DOGS   { path: [[x,y], ...] }        tile coordinates, x = column, y = row
           optional: speed, range (tiles), fov (deg), wait (s),
                     loop:false (ping-pong instead of loop),
@@ -66,6 +71,14 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [19, 2], face: 'left', sweep: 1.0, speed: 0.5 }],
     },
+    decor: [                                                              // lobby: plants, a hydrant in the open room
+      { kind: 'plant',   at: [18, 1] },
+      { kind: 'plant',   at: [8, 1] },
+      { kind: 'plant',   at: [1, 9] },
+      { kind: 'hydrant', at: [18, 5] },
+      { kind: 'fish',    at: [11, 9], rot: -18 },
+      { kind: 'bone',    at: [4, 9],  rot: 22 },
+    ],
     hints: [
       { at: [1, 1], r: 2.5, text: 'Drag anywhere to move (WASD / arrow keys on desktop).', textDesktop: 'Use WASD or arrow keys to move.' },
       { at: [3, 2], r: 1.6, text: 'Grab every Toshi coin — they count toward your paw rating.' },
@@ -104,6 +117,15 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [21, 2], face: 'left', sweep: 0.7 }],
     },
+    decor: [                                                              // Bone Street: bones along the hall, hydrant in the big room
+      { kind: 'plant',   at: [20, 1] },
+      { kind: 'bone',    at: [6, 1],  rot: -12 },
+      { kind: 'plant',   at: [1, 5] },
+      { kind: 'fish',    at: [20, 5], rot: 16 },
+      { kind: 'hydrant', at: [6, 11] },
+      { kind: 'bone',    at: [12, 11], rot: 28, flip: true },
+      { kind: 'bone',    at: [18, 11], rot: -20 },
+    ],
     hints: [
       { at: [4, 3], r: 1.4, text: 'Shelf! Tap KNOCK (E) to push the milk bottle off. Nearby dogs will go sniff it out.' },
       { at: [2, 7], r: 1.3, text: 'That grate is a vent. SQUEEZE through — dogs can\'t follow or see you inside.' },
@@ -147,6 +169,15 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [23, 3], face: 'left', sweep: 0.5, phase: 2 }],   // vault wing only (a hall camera made Pro 1-3 unbeatable in testing)
     },
+    decor: [
+      { kind: 'plant',   at: [6, 1] },
+      { kind: 'plant',   at: [1, 4] },
+      { kind: 'hydrant', at: [7, 7], flip: true },
+      { kind: 'bone',    at: [1, 12], rot: 15 },
+      { kind: 'bone',    at: [8, 12], rot: -24 },
+      { kind: 'fish',    at: [18, 12], rot: 12 },
+      { kind: 'plant',   at: [22, 1] },
+    ],
     hints: [
       { at: [3, 4], r: 1.5, text: 'Laser tripwire! Beams flicker right before they switch back on.' },
     ],
@@ -188,6 +219,15 @@ TCB.LEVELS = [
     pro: {
       cameras: [{ at: [0, 7], face: 'right', sweep: 0.8, speed: 0.5 }, { at: [23, 7], face: 'left', sweep: 0.8, speed: 0.5, phase: 3 }],
     },
+    decor: [                                                              // rooms only — the outer hall is a guard path
+      { kind: 'plant',   at: [7, 3] },
+      { kind: 'plant',   at: [20, 3] },
+      { kind: 'hydrant', at: [20, 6] },
+      { kind: 'bone',    at: [9, 3],  rot: -16 },
+      { kind: 'fish',    at: [14, 11], rot: 20 },
+      { kind: 'plant',   at: [7, 11] },
+      { kind: 'bone',    at: [16, 11], rot: 18, flip: true },
+    ],
     hints: [
       { at: [1, 1], r: 1.5, text: 'Two hallway guards. Duck into a vent or a room — fast!' },
     ],
@@ -236,6 +276,16 @@ TCB.LEVELS = [
       cameras: [{ at: [27, 2], face: 'left', sweep: 0.6 }],             // office only (a gallery camera over the one kennel door was unfair)
       dogs: [{ path: [[1, 6], [5, 6], [5, 8], [1, 8]], speed: 45, range: 3.5 }],
     },
+    decor: [                                                              // vault: bones and a hydrant in Big Dog's office
+      { kind: 'hydrant', at: [7, 1] },
+      { kind: 'bone',    at: [21, 1], rot: -14 },
+      { kind: 'fish',    at: [7, 4],  rot: 10 },
+      { kind: 'hydrant', at: [26, 4], flip: true },
+      { kind: 'bone',    at: [15, 5], rot: 32 },
+      { kind: 'bone',    at: [5, 15], rot: -22 },
+      { kind: 'fish',    at: [8, 14], rot: -16 },
+      { kind: 'bone',    at: [26, 14], rot: 20 },
+    ],
     hints: [
       { at: [1, 13], r: 1.5, text: 'Big Dog\'s office is in the top-right. Rumor says a vent leads straight in…' },
     ],
