@@ -449,7 +449,8 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     drawDog(ctx, x, y, r, o = {}) {
       const t = o.t || 0;
       if (this.images.bearSheet) {           // bear: ground shadow sized to his feet, same style as Toshi's
-        const z = o.boss ? 1.25 : 1, fy = y + r * 0.95;
+        const z0 = o.boss ? 1.25 : 1, fy = y + r * 0.95;
+        const z = z0 * (o.moving && !o.stunned ? 1 - Math.abs(Math.sin((o.walk || 0) * 2 * Math.PI)) * 0.08 : 1);
         ctx.fillStyle = 'rgba(15,22,39,0.3)'; ellipse(ctx, x, fy - 1, 17 * z, 5.5 * z); ctx.fill();
         ctx.fillStyle = 'rgba(15,22,39,0.22)'; ellipse(ctx, x, fy - 1, 10 * z, 3 * z); ctx.fill();   // darker contact under the feet
       } else { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(ctx, x, y + r * 0.95, r, r * 0.32); ctx.fill(); }
@@ -518,8 +519,19 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       const B = TCB.BEAR_SHEET, img = this.images.bearSheet, facing = o.facing || 'down';
       let row = B.rows[facing], col = 0;
       const S = B.drawSize * (o.boss ? 1.25 : 1), feet = y + r * 0.95, k = S / B.frameW;
-      let sx = 1, sy = 1;
-      if (o.moving || o.stunned) col = Math.floor((o.walk || 0) * B.cols) % B.cols;
+      let sx = 1, sy = 1, lift = 0, tilt = 0;
+      if (o.moving || o.stunned) {
+        col = Math.floor((o.walk || 0) * B.cols) % B.cols;
+        if (o.moving && !o.stunned) {
+          // Footsteps: the sheet's side-walk frames barely move the legs, so add the weight of each step —
+          // two bounces per cycle (one per foot), a squash as each foot lands and a slight side-to-side rock.
+          const side = facing === 'left' || facing === 'right';
+          const wave = Math.sin((o.walk || 0) * 2 * Math.PI), hump = Math.abs(wave);
+          lift = hump * (side ? 2.6 : 1.2);
+          sy = 1 - (1 - hump) * (side ? 0.045 : 0.02); sx = 1 + (1 - hump) * (side ? 0.03 : 0.012);
+          if (side) tilt = wave * 0.06;
+        }
+      }
       else {
         const t = (o.t || 0) + (o.seed || 0) * 7;
         const br = Math.sin(t * 2.1);                       // slow breathing: a little taller, a little narrower
@@ -530,7 +542,7 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
           row = B.blink.row; col = B.blink[facing] + (p >= 0.06 && p < 0.18 ? 1 : 0);
         }
       }
-      ctx.save(); ctx.translate(x, feet); ctx.scale(sx, sy);
+      ctx.save(); ctx.translate(x, feet - lift); if (tilt) ctx.rotate(tilt); ctx.scale(sx, sy);
       ctx.drawImage(img, col * B.frameW, row * B.frameH, B.frameW, B.frameH, -S / 2, -B.feetY * k, S, S);
       ctx.restore();
       return true;
