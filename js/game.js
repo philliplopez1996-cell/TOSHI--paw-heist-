@@ -704,6 +704,7 @@
       }
       this.drawLasers(ctx);
       this.drawCameras(ctx);
+      for (const d of this.dogs) this.guardPose(d, dt);
       this.drawCones(ctx);
       // depth order: guards behind Toshi (higher up the screen) first, then Toshi, then guards in front of him
       for (const d of this.dogs) if (d.y <= t.y) this.drawDog(ctx, d);
@@ -778,10 +779,22 @@
       }
     }
 
+    /** Per-frame guard pose for drawing: which way the sprite faces, and where its flashlight beam starts
+        (glides to the new hand position over ~0.1 s when the bear turns, instead of jumping). */
+    guardPose(d, dt) {
+      if (d.seed == null) d.seed = Math.random();
+      d.facing = Art.bearFacing(d.angle, d.facing);
+      const lens = Art.images.bearSheet ? Art.bearLens(d.x, d.y, d.r, d.facing, d.boss) : [d.x, d.y];
+      if (!d.lens || !(dt > 0)) d.lens = lens.slice();
+      else { const k = 1 - Math.exp(-dt / 0.1); d.lens[0] += (lens[0] - d.lens[0]) * k; d.lens[1] += (lens[1] - d.lens[1]) * k; }
+      // the beam always starts at the flashlight, a little in front of the bear's centre
+      d.lens[0] = clamp(d.lens[0], d.x - 26, d.x + 26); d.lens[1] = clamp(d.lens[1], d.y - 40, d.y + 26);
+    }
+
     drawCones(ctx) {
       for (const d of this.dogs) {
         if (d.stun > 0) continue;
-        const N = 24, pts = [];
+        const N = 40, pts = [];
         for (let i = 0; i <= N; i++) {
           const ang = d.angle - d.fov / 2 + d.fov * i / N;
           const r = this.castRay(d.x, d.y, ang, d.range);
@@ -791,11 +804,12 @@
         let col = '255,214,46';                                    // calm: yellow  #FFD62E
         if (!won && (d.state === 'investigate' || d.state === 'search')) col = '251,131,8';   // curious: orange #FB8308
         if (!won && d.suspicion > 0) col = '255,45,69';            // seeing you: red #FF2D45
-        const g = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.range);
-        g.addColorStop(0, `rgba(${col},${0.62 + d.suspicion * 0.2})`);
-        g.addColorStop(1, `rgba(${col},0.48)`);
+        const lx = d.lens ? d.lens[0] : d.x, ly = d.lens ? d.lens[1] : d.y;     // beam comes out of the flashlight
+        const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, d.range);
+        g.addColorStop(0, `rgba(${col},${0.66 + d.suspicion * 0.2})`);
+        g.addColorStop(1, `rgba(${col},0.46)`);
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.moveTo(d.x, d.y);
+        ctx.beginPath(); ctx.moveTo(lx, ly);
         for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
         ctx.closePath(); ctx.fill();
         ctx.strokeStyle = 'rgba(15,22,39,0.35)'; ctx.lineWidth = 1; ctx.stroke();
@@ -817,7 +831,7 @@
       if (d._px != null) d.walk = ((d.walk || 0) + Math.hypot(d.x - d._px, d.y - d._py) / TCB.BEAR_SHEET.stride) % 1;
       if (d.stun > 0) d.walk = ((d.walk || 0) + 0.02) % 1;
       d._px = d.x; d._py = d.y;
-      Art.drawDog(ctx, d.x, d.y, d.r, { t: d.t, angle: d.angle, walk: d.walk, face: Math.cos(d.angle) < -0.1 ? -1 : 1, boss: d.boss, stunned: d.stun > 0, moving: d.moving });
+      Art.drawDog(ctx, d.x, d.y, d.r, { t: d.t, seed: d.seed, facing: d.facing, angle: d.angle, walk: d.walk, face: Math.cos(d.angle) < -0.1 ? -1 : 1, boss: d.boss, stunned: d.stun > 0, moving: d.moving });
       // status icon above the head
       if (this.state === 'won') return;               // escaped: no alert/question icons or meters over the guards
       let icon = null, color = '#fff';

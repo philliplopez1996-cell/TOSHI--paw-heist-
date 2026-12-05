@@ -105,12 +105,16 @@ TCB.TOSHI_SHEET = {
 
 /* Title-screen Toshi animation (blink + tail wiggle), drawn over the round portrait of the title image.
    Frames are read left-to-right, top-to-bottom from titleToshiSheet. Fill this in when the sheet arrives. */
-/* Flashlight-bear guard sheet: 6 columns × 4 rows of 256×256 frames, transparent background.
+/* Flashlight-bear guard sheet: 6 columns × 5 rows of 256×256 frames, transparent background.
    Rows: 0 walking toward the camera, 1 away, 2 facing left, 3 facing right (6 different poses each).
-   A 5th row (another front walk) is kept in the file but not used.                                   */
+   Row 4 = blink frames made from the standing frames' own pixels:
+     [down half-closed, down closed, left half, left closed, right half, right closed].              */
 TCB.BEAR_SHEET = {
   frameW: 256, frameH: 256, cols: 6,
   rows: { down: 0, up: 1, left: 2, right: 3 },
+  blink: { row: 4, down: 0, left: 2, right: 4 },          // first column of each facing's [half, closed] pair
+  // where the flashlight lens sits in each facing's frames (frame pixels) — the light beam starts here
+  lens: { down: [82, 128], up: [128, 112], left: [66, 138], right: [186, 140] },
   feetY: 235,        // where the feet sit inside a frame
   drawSize: 76,      // world units a 256 frame is drawn at (Toshi is 70); Big Dog ×1.25
   stride: 40,        // world units walked per full 6-frame cycle
@@ -487,15 +491,40 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       }
     },
 
-    /** Flashlight bear from the sprite sheet. o: { angle, walk, moving, boss, stunned, t } */
+    /** Which way the bear sprite faces for an aim angle. Keeps the current facing until the aim is clearly
+        (~12°) past the halfway line, so the picture never flickers between two directions mid-turn. */
+    bearFacing(angle, prev) {
+      const centre = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+      const off = f => Math.abs(Math.atan2(Math.sin(angle - centre[f]), Math.cos(angle - centre[f])));
+      if (prev && off(prev) < Math.PI / 4 + 0.21) return prev;
+      return Object.keys(centre).reduce((best, f) => (off(f) < off(best) ? f : best), 'right');
+    },
+    /** World position of the flashlight lens for a bear standing at (x, y). */
+    bearLens(x, y, r, facing, boss) {
+      const B = TCB.BEAR_SHEET, S = B.drawSize * (boss ? 1.25 : 1), k = S / B.frameW, L = B.lens[facing];
+      return [x - S / 2 + L[0] * k, y + r * 0.95 - (B.feetY - L[1]) * k];
+    },
+    /** Flashlight bear from the sprite sheet.
+        o: { facing, walk, moving, boss, stunned, t, seed }. Standing still he breathes and blinks. */
     drawBear(ctx, x, y, r, o) {
-      const B = TCB.BEAR_SHEET, img = this.images.bearSheet;
-      const a = o.angle || 0, c = Math.cos(a), s = Math.sin(a);
-      const row = Math.abs(c) > Math.abs(s) * 0.9 ? (c < 0 ? B.rows.left : B.rows.right) : (s > 0 ? B.rows.down : B.rows.up);
-      const col = o.moving || o.stunned ? Math.floor((o.walk || 0) * B.cols) % B.cols : 0;
-      const S = B.drawSize * (o.boss ? 1.25 : 1), feet = y + r * 0.95;
-      const k = S / B.frameW;
-      ctx.drawImage(img, col * B.frameW, row * B.frameH, B.frameW, B.frameH, x - S / 2, feet - B.feetY * k, S, S);
+      const B = TCB.BEAR_SHEET, img = this.images.bearSheet, facing = o.facing || 'down';
+      let row = B.rows[facing], col = 0;
+      const S = B.drawSize * (o.boss ? 1.25 : 1), feet = y + r * 0.95, k = S / B.frameW;
+      let sx = 1, sy = 1;
+      if (o.moving || o.stunned) col = Math.floor((o.walk || 0) * B.cols) % B.cols;
+      else {
+        const t = (o.t || 0) + (o.seed || 0) * 7;
+        const br = Math.sin(t * 2.1);                       // slow breathing: a little taller, a little narrower
+        sy = 1 + 0.022 * br; sx = 1 - 0.01 * br;
+        // blink every ~3.2 s (each bear on its own rhythm): half → closed → half
+        const p = (t % 3.2) / 3.2 * 3.2;
+        if (facing !== 'up' && p < 0.24) {
+          row = B.blink.row; col = B.blink[facing] + (p >= 0.06 && p < 0.18 ? 1 : 0);
+        }
+      }
+      ctx.save(); ctx.translate(x, feet); ctx.scale(sx, sy);
+      ctx.drawImage(img, col * B.frameW, row * B.frameH, B.frameW, B.frameH, -S / 2, -B.feetY * k, S, S);
+      ctx.restore();
       return true;
     },
     /** Height above the guard's centre where its status icon goes (sprite-aware). */
