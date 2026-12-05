@@ -129,6 +129,23 @@ TCB.Sfx = {
         A.noise(B, { t, dur: 0.05, vol: 0.12, type: 'highpass', f: 3000, out });
         [62, 68, 74].forEach(n => A.osc(B, { f: m(n), t, dur: 0.32, vol: 0.07, type: 'sawtooth', out, send: true, filter: { f: 3200, f2: 900, time: 0.3 } }));
         break;
+      case 'grab':                                  // pick up a jar: little "pop" up
+        A.osc(B, { f: m(69), f2: m(81), slide: 0.08, t, dur: 0.12, vol: 0.12, type: 'triangle', out });
+        ping(86, 0.08, 0.18, 0.08); break;
+      case 'throw':                                 // whoosh
+        A.noise(B, { t, dur: 0.3, vol: 0.18, type: 'bandpass', f: 700, f2: 2600, q: 1.2, attack: 0.04, out }); break;
+      case 'splat':                                 // jar breaks + sticky splat
+        A.noise(B, { t, dur: 0.09, vol: 0.25, type: 'bandpass', f: 2600, q: 1.4, out });
+        [0.02, 0.08, 0.15].forEach((d, i) => A.osc(B, { f: [2400, 2900, 2100][i], t: t + d, dur: 0.1, vol: 0.06, out, send: true }));
+        A.noise(B, { t: t + 0.05, dur: 0.25, vol: 0.2, type: 'lowpass', f: 900, f2: 200, out });
+        A.osc(B, { f: 120, f2: 60, t: t + 0.04, dur: 0.18, vol: 0.25, out }); break;
+      case 'bees':                                  // angry buzzing swarm
+        [0, 0.04, 0.09].forEach((d, i) => A.osc(B, { f: 210 + i * 23, f2: 260 + i * 19, t: t + d, dur: 1.3, vol: 0.05, attack: 0.08, type: 'sawtooth', out,
+          filter: { type: 'bandpass', f: 900 + i * 300, q: 2 }, trem: 28 + i * 7 }));
+        break;
+      case 'rustle':                                // leaves shuffling
+        A.noise(B, { t, dur: 0.22, vol: 0.14, type: 'bandpass', f: 3200, f2: 1800, q: 0.9, attack: 0.02, out });
+        A.noise(B, { t: t + 0.1, dur: 0.16, vol: 0.09, type: 'bandpass', f: 2600, q: 0.9, out }); break;
       case 'hmm':                                   // a dog's curious "hrrm?"
         A.osc(B, { f: 150, f2: 210, t, dur: 0.28, vol: 0.14, type: 'sawtooth', out, filter: { type: 'bandpass', f: 600, q: 3 } });
         A.osc(B, { f: 210, f2: 260, t: t + 0.22, dur: 0.16, vol: 0.1, type: 'sawtooth', out, filter: { type: 'bandpass', f: 700, q: 3 } });

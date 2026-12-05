@@ -304,8 +304,10 @@ TCB.UI = {
           <li><b>Move:</b> drag anywhere on screen (joystick) · WASD / arrow keys</li>
           <li><b>Coins:</b> grab the Toshi coins, then reach the green <b>EXIT</b> hatch.</li>
           <li><b>Dogs:</b> stay out of their vision cones. Yellow = calm, orange = curious, red = they see you!</li>
-          <li><b>HIDE</b> (Space): stand in a box or under a table and vanish.</li>
-          <li><b>KNOCK</b> (E): push a milk bottle off a shelf. Nearby dogs run to check the noise.</li>
+          <li><b>HIDE</b> (Space): stand in a box, under a table or in a berry bush and vanish.</li>
+          <li><b>KNOCK</b> (E): push a milk bottle off a shelf. Nearby guards run to check the noise.</li>
+          <li><b>Honey jars:</b> walk up and tap <b>GRAB</b>, then <b>THROW</b> (E) — it flies the way you face (the dashed arc shows where). Nearby bears go lick the honey for a few seconds with their flashlight off.</li>
+          <li><b>Beehives:</b> tap <b>BEES</b> next to a hive. The swarm chases nearby bears — they run around blind for 4 seconds and can't catch you.</li>
           <li><b>SQUEEZE:</b> walk into vents. Dogs can't follow — or see you in there.</li>
           <li><b>Lasers</b> blink on and off. They flicker just before switching on.</li>
           <li><b>9 lives:</b> getting caught costs a life and restarts the vault. Lose all 9 and the district starts over.</li>
@@ -524,10 +526,13 @@ TCB.UI = {
       }
     }
     // contextual action buttons
-    const hideReady = game.canHide || game.toshi.hidden, knockReady = !!game.nearShelf;
+    const hideReady = game.canHide || game.toshi.hidden;
+    const knockReady = !game.toshi.hidden && !!(game.nearShelf || game.carrying || game.nearProp);
+    const actTxt = game.carrying ? 'THROW' : game.nearShelf ? 'KNOCK' : game.nearProp ? (game.nearProp.kind === 'jar' ? 'GRAB' : 'BEES') : 'KNOCK';
     const hideTxt = game.toshi.hidden ? 'UNHIDE' : 'HIDE';
-    if (this._btn !== hideReady + hideTxt + knockReady) {      // only touch the page when something changed
-      this._btn = hideReady + hideTxt + knockReady;
+    if (this._btn !== hideReady + hideTxt + knockReady + actTxt) {      // only touch the page when something changed
+      this._btn = hideReady + hideTxt + knockReady + actTxt;
+      this.btnKnock.textContent = actTxt;
       this.btnHide.classList.toggle('ready', hideReady);
       this.btnHide.textContent = hideTxt;
       this.btnKnock.classList.toggle('ready', knockReady);

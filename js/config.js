@@ -43,6 +43,21 @@ TCB.CONFIG = {
     closeSense: 0.85,       // tiles: dogs sense you this close even from behind
   },
 
+  // Bear-set props (from each level's decor list): bushes hide Toshi, honey jars are thrown, hives release bees
+  HONEY: {
+    pickRange: 1.25,        // tiles: how close Toshi must be to grab a jar / use a hive
+    throwRange: 5,          // tiles: how far a jar flies (stops short of walls)
+    flight: 0.45,           // seconds in the air
+    radius: 7,              // tiles: bears within this range smell the honey and go for it
+    lick: 3.5,              // seconds a bear stands licking (flashlight off, can't spot Toshi)
+  },
+  BEES: {
+    radius: 6,              // tiles: bears within this range get chased by the swarm
+    panic: 4,               // seconds they run around in a panic (can't see, can't catch)
+    panicSpeedMul: 1.6,
+  },
+  BUSH: { range: 0.8 },     // tiles from a bush's centre where HIDE works
+
   DISTRACT: {
     radius: 7,              // tiles: dogs within this range hear a knock
     radiusPerUpgrade: 2,

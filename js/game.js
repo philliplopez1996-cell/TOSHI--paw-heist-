@@ -75,10 +75,30 @@
         if (this.stun <= 0) { this.angle = angNorm(this.angle); this.goHome(g); }
         return;
       }
+      if (this.state === 'honey') {               // licking spilled honey: stands still, flashlight off
+        this.timer -= dt; this.suspicion = 0;
+        if (this.honey) this.angle = turnToward(this.angle, Math.atan2(this.honey.y - this.y, this.honey.x - this.x), C.DOG.turnRate * dt);
+        if (this.timer <= 0) { this.honey = null; this.goHome(g); }
+        return;
+      }
+      if (this.state === 'panic') {               // chased by bees: runs around at random
+        this.panicT -= dt; this.suspicion = 0;
+        if (this.panicT <= 0) { this.route = []; this.goHome(g); return; }
+        if (!this.route.length) {
+          for (let k = 0; k < 8 && !this.route.length; k++) {
+            const tx = this.tx + Math.round((Math.random() * 2 - 1) * 3), ty = this.ty + Math.round((Math.random() * 2 - 1) * 3);
+            if ((tx !== this.tx || ty !== this.ty) && DOG_OK.includes(g.tile(tx, ty))) {
+              const route = g.findPath(this.tx, this.ty, tx, ty);
+              if (route && route.length) this.route = [{ x: ctr(this.tx), y: ctr(this.ty) }].concat(route);
+            }
+          }
+          if (!this.route.length) { this.angle += dt * 8; return; }
+        }
+      }
       if (this.route.length) {                   // walking somewhere
         const p = this.route[0];
         const dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy);
-        const step = this.speed * (this.state === 'investigate' ? C.DOG.investigateSpeedMul : 1)
+        const step = this.speed * (this.state === 'investigate' ? C.DOG.investigateSpeedMul : this.state === 'panic' ? C.BEES.panicSpeedMul : 1)
                    * (g.alarmT > 0 ? C.ALARM.speedMul : 1) * dt;
         this.moving = true;
         if (d <= step) {
@@ -103,7 +123,14 @@
       }
     }
 
+    /** Busy with honey or bees: can't see, hear or be called. */
+    get distracted() { return this.state === 'honey' || this.state === 'panic'; }
+
     arrive() {
+      if (this.state === 'panic') { this.route = []; return; }           // keep running (picks a new spot next frame)
+      if (this.state === 'investigate' && this.honey && Math.hypot(this.honey.x - this.x, this.honey.y - this.y) < 1.6 * T) {
+        this.state = 'honey'; this.timer = C.HONEY.lick; this.honey.licked = true; return;
+      }
       if (this.state === 'investigate') { this.state = 'search'; this.timer = this.searchTime; }
       else { this.state = 'wait'; this.timer = this.waitTime; }
       this.lookBase = this.angle;
@@ -130,7 +157,8 @@
 
     /** Go check out a point (noise or last place Toshi was seen). */
     investigate(g, px, py, searchTime) {
-      if (this.stun > 0) return false;
+      if (this.stun > 0 || this.distracted) return false;
+      this.honey = null;
       const target = g.nearestDogTile(this, px, py);
       if (!target) return false;
       this.searchTime = searchTime;
@@ -208,6 +236,13 @@
       this.effects = [];
       this.cam = null;
       this.canHide = false; this.nearShelf = null;
+      // bear-set props from the decor list: bushes (hide), honey jars (grab + throw), hives (bees)
+      this.props = []; this.honeySpots = []; this.carrying = null; this.nearProp = null; this.nearBush = null;
+      for (const d of (level.decor || [])) {
+        const kind = d.kind === 'bushRustled' ? 'bush' : d.kind;
+        if (kind !== 'bush' && kind !== 'jar' && kind !== 'hive') continue;
+        this.props.push({ kind, d, x: (d.at[0] + 0.5 + (d.ox || 0)) * T, y: (d.at[1] + 0.5 + (d.oy || 0)) * T, used: false, rustle: 0 });
+      }
       this.buildBackground();
     }
 
@@ -263,7 +298,11 @@
     update(dt, input, realDt) {
       this.anim += dt;
       this.frameNo++;
-      for (let i = this.effects.length - 1; i >= 0; i--) if ((this.effects[i].t += dt) >= this.effects[i].dur) this.effects.splice(i, 1);   // in place: no new array every frame
+      for (let i = this.effects.length - 1; i >= 0; i--) {                 // in place: no new array every frame
+        const e = this.effects[i];
+        if ((e.t += dt) >= e.dur) { this.effects.splice(i, 1); if (e.onDone) e.onDone(); }
+      }
+      for (const p of this.props) if (p.rustle > 0) p.rustle -= dt;
 
       if (this.state !== 'play') {           // short "BUSTED!" / "ESCAPED!" moment before reporting
         this.stateTimer -= dt;
@@ -294,7 +333,15 @@
     updateToshi(dt, input) {
       const t = this.toshi; let mv = input.getMove();
       this.canHide = HIDE.includes(this.tileAt(t.x, t.y));
-      this.nearShelf = null;
+      this.nearShelf = null; this.nearProp = null; this.nearBush = null;
+      { let bj = C.HONEY.pickRange * T, bb = C.BUSH.range * T;
+        for (const p of this.props) {
+          if (p.used) continue;
+          const d = Math.hypot(p.x - t.x, p.y - t.y);
+          if (p.kind === 'bush') { if (d < bb) { bb = d; this.nearBush = p; } }
+          else if (d < bj && !(p.kind === 'jar' && this.carrying)) { bj = d; this.nearProp = p; }
+        }
+        if (this.nearBush) this.canHide = true; }
       let bestD = C.DISTRACT.interactRange * T;
       for (const s of this.shelves) {
         const d = Math.hypot(s.x - t.x, s.y - t.y);
@@ -304,11 +351,15 @@
       if (input.consume('hide')) {
         if (t.hidden) this.unhide();
         else if (this.canHide) this.hide();
-        else this.say('Find a box or table first', '#ffe066');
+        else this.say('Find a box, table or bush first', '#ffe066');
       }
       if (input.consume('knock')) {
-        if (this.nearShelf) this.knock(this.nearShelf);
-        else this.say('Get next to a shelf', '#ffe066');
+        if (t.hidden) this.say('Pop out first', '#ffe066');
+        else if (this.carrying) this.throwJar();
+        else if (this.nearShelf) this.knock(this.nearShelf);
+        else if (this.nearProp && this.nearProp.kind === 'jar') this.grabJar(this.nearProp);
+        else if (this.nearProp && this.nearProp.kind === 'hive') this.releaseBees(this.nearProp);
+        else this.say('Get next to a shelf, honey jar or beehive', '#ffe066');
       }
       // moving pops Toshi out of hiding — but only after the stick was let go once,
       // so tapping HIDE while a thumb still rests on the joystick works on phones
@@ -393,10 +444,11 @@
     hide() {
       const t = this.toshi;
       t.hidden = true; t.moving = false; t.hideLock = true;
-      t.x = ctr(Math.floor(t.x / T)); t.y = ctr(Math.floor(t.y / T));
-      t.hideKind = this.tileAt(t.x, t.y);
+      const bush = this.nearBush && !HIDE.includes(this.tileAt(t.x, t.y)) ? this.nearBush : null;
+      if (bush) { t.x = bush.x; t.y = bush.y; t.hideKind = 'bush'; t.bush = bush; bush.rustle = 0.5; }
+      else { t.x = ctr(Math.floor(t.x / T)); t.y = ctr(Math.floor(t.y / T)); t.hideKind = this.tileAt(t.x, t.y); t.bush = null; }
       t.hideT = 0;
-      TCB.Sfx.play('hide');
+      TCB.Sfx.play(bush ? 'rustle' : 'hide');
       if (this.mode.seenHide) {          // Pro: a guard who watched you duck in comes to check
         const watchers = this.dogs.filter(d => d.stun <= 0 && (d.seeing || d.suspicion >= C.DETECT.investigateAt));
         if (watchers.length) {
@@ -409,6 +461,7 @@
     unhide() {
       const t = this.toshi;
       if (t.hidden && t.hideKind === 'B') this.playToshi('hideOut');
+      if (t.hidden && t.bush) { t.bush.rustle = 0.5; TCB.Sfx.play('rustle'); }
       t.hidden = false; this.hideBlown = false;
     }
 
@@ -417,7 +470,7 @@
       const t = this.toshi, R = C.NOISE.radius * T;
       this.effects.push({ type: 'step', x: t.x, y: t.y + 8, r: R, t: 0, dur: 0.5 });
       for (const d of this.dogs) {
-        if (d.stun > 0 || d.hearCD > 0 || d.seeing || d.state === 'investigate' || d.state === 'search') continue;
+        if (d.stun > 0 || d.distracted || d.hearCD > 0 || d.seeing || d.state === 'investigate' || d.state === 'search') continue;
         const dist = Math.hypot(d.x - t.x, d.y - t.y);
         const a = Math.atan2(t.y - d.y, t.x - d.x);
         const clear = this.castRay(d.x, d.y, a, dist) >= dist - 1;
@@ -435,7 +488,7 @@
       const fresh = this.alarmT <= 0;
       this.alarmT = C.ALARM.duration;
       for (const d of this.dogs) {
-        if (d === except || d.stun > 0 || d.seeing) continue;
+        if (d === except || d.stun > 0 || d.distracted || d.seeing) continue;
         if (Math.hypot(d.x - x, d.y - y) < radius * T) d.investigate(this, x, y, 3);
       }
       if (fresh) {
@@ -464,6 +517,108 @@
           }
         } else c.suspicion = Math.max(0, c.suspicion - dt);
       }
+    }
+
+    /* ---------- bear-set props ---------- */
+    grabJar(p) {
+      p.used = true; this.carrying = p; this.coverProp(p);
+      this.playToshi('coin');
+      TCB.Sfx.play('grab');
+      this.effects.push({ type: 'text', x: p.x, y: p.y - 18, text: 'honey!', color: '#ffc933', t: 0, dur: 0.9 });
+    }
+
+    /** Where a thrown jar would land right now (Toshi's facing, up to throwRange, short of walls). */
+    throwTarget() {
+      const t = this.toshi, V = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1], upRight: [1, -1], upLeft: [-1, -1], downRight: [1, 1], downLeft: [-1, 1] };
+      const v = V[t.dir] || [t.face < 0 ? -1 : 1, 0], a = Math.atan2(v[1], v[0]);
+      const dist = Math.max(0, Math.min(C.HONEY.throwRange * T, this.castRay(t.x, t.y, a, C.HONEY.throwRange * T) - 12));
+      return { x: t.x + Math.cos(a) * dist, y: t.y + Math.sin(a) * dist, a };
+    }
+
+    throwJar() {
+      const t = this.toshi, p = this.carrying, tg = this.throwTarget();
+      this.carrying = null;
+      this.playToshi('knock');
+      if (Math.abs(Math.cos(tg.a)) > 0.3) t.face = Math.cos(tg.a) > 0 ? 1 : -1;
+      TCB.Sfx.play('throw');
+      this.effects.push({ type: 'jar', x0: t.x, y0: t.y - 26, x: tg.x, y: tg.y, t: 0, dur: C.HONEY.flight, rot: p.d.rot || 0, onDone: () => this.landJar(tg.x, tg.y, p) });
+    }
+
+    landJar(x, y, p) {
+      const spot = { x, y, rot: (Math.random() * 60 - 30) | 0, flip: Math.random() < 0.5, licked: false };
+      this.honeySpots.push(spot);
+      TCB.Sfx.play('splat');
+      const R = C.HONEY.radius * T;
+      this.effects.push({ type: 'ring', x, y, r: R, t: 0, dur: 0.9, color: '255,201,51' });
+      this.effects.push({ type: 'text', x, y: y - 14, text: 'SPLAT!', color: '#ffc933', t: 0, dur: 1.1 });
+      let came = 0;
+      for (const d of this.dogs) {
+        if (d.seeing || Math.hypot(d.x - x, d.y - y) > R) continue;
+        if (d.investigate(this, x, y, 1)) { d.honey = spot; came++; }
+      }
+      if (came) setTimeout(() => TCB.Sfx.play('hmm'), 300);
+    }
+
+    releaseBees(p) {
+      p.used = true; this.coverProp(p);
+      this.playToshi('knock');
+      TCB.Sfx.play('bees');
+      const R = C.BEES.radius * T, targets = this.dogs.filter(d => d.stun <= 0 && Math.hypot(d.x - p.x, d.y - p.y) <= R);
+      this.effects.push({ type: 'text', x: p.x, y: p.y - 18, text: 'BZZZ!', color: '#ffd62e', t: 0, dur: 1.2, big: true });
+      if (!targets.length) this.effects.push({ type: 'bees', x: p.x, y: p.y, t: 0, dur: 2.2 });
+      for (const d of targets) {
+        this.effects.push({ type: 'beeFly', x0: p.x, y0: p.y - 8, dog: d, t: 0, dur: 0.6, onDone: () => {
+          if (d.stun > 0 || this.state !== 'play') return;
+          d.state = 'panic'; d.panicT = C.BEES.panic; d.route = []; d.honey = null; d.suspicion = 0; d.seeing = false;
+          this.effects.push({ type: 'text', x: d.x, y: d.y - 40, text: 'AAH!', color: '#ff9a3c', t: 0, dur: 0.9 });
+        } });
+      }
+    }
+
+    /** Paint clean floor over a prop that's baked into the level picture (it was picked up / broken).
+        Copies a matching floor patch from elsewhere in the same picture: same checker colour and the same walls around it. */
+    coverProp(p) {
+      const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
+      const solid = (x, y) => '#HV'.includes(this.tile(x, y)) ? 1 : 0;
+      const shape = (x, y) => { let s = ''; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += solid(x + i, y + j); return s; };
+      const want = shape(tx, ty);
+      const busy = new Set((this.def.decor || []).map(d => d.at[0] + ',' + d.at[1]));
+      const clear = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (busy.has((x + i) + ',' + (y + j))) return false; return true; };
+      const offs = [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 1], [-3, 1], [1, 3], [3, -1], [-3, -1], [1, -3], [-1, 3], [-1, -3]];
+      let donor = null;
+      for (const [i, j] of offs) {
+        const x = tx + i, y = ty + j;
+        if (this.tile(x, y) === '.' && shape(x, y) === want && clear(x, y)) { donor = [i, j]; break; }
+      }
+      // area to cover: the prop's tile plus a little into open neighbours (its shadow spills over)
+      const m = T * 0.22, L = solid(tx - 1, ty) ? 0 : m, R = solid(tx + 1, ty) ? 0 : m, U = solid(tx, ty - 1) ? 0 : m, D = solid(tx, ty + 1) ? 0 : m;
+      p.patch = { x: tx * T - L, y: ty * T - U, w: T + L + R, h: T + U + D, dx: donor ? donor[0] * T : null, dy: donor ? donor[1] * T : null, tx, ty };
+    }
+
+    drawPropPatches(ctx) {
+      const k = this.bg.width / (this.w * T);
+      for (const p of this.props) {
+        const P = p.patch;
+        if (!P) continue;
+        if (P.dx != null) ctx.drawImage(this.bg, (P.x + P.dx) * k, (P.y + P.dy) * k, P.w * k, P.h * k, P.x, P.y, P.w, P.h);
+        else Art.tile(ctx, 'floor', P.tx * T, P.ty * T, T, { tx: P.tx, ty: P.ty });
+        if (p.kind === 'hive') Art.drawDecor(ctx, Object.assign({}, p.d, { kind: 'hiveBroken' }), T);
+      }
+      for (const h of this.honeySpots) Art.drawDecor(ctx, { kind: 'jarTipped', at: [h.x / T - 0.5, h.y / T - 0.5], rot: h.rot, flip: h.flip }, T);
+      for (const p of this.props) {                       // bush rustling as Toshi ducks in / pops out
+        if (p.kind !== 'bush' || !(p.rustle > 0)) continue;
+        const w = Math.sin(p.rustle * 40) * 6 * (p.rustle / 0.5);
+        Art.drawDecor(ctx, Object.assign({}, p.d, { kind: 'bushRustled', rot: (p.d.rot || 0) + w }), T);
+      }
+    }
+
+    /** Little cartoon bee (body, stripe, wings) — tiny, drawn in code. */
+    drawBee(ctx, x, y, s) {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      Art.ellipse(ctx, x - s * 0.3, y - s * 0.7, s * 0.55, s * 0.35); ctx.fill();
+      Art.ellipse(ctx, x + s * 0.3, y - s * 0.7, s * 0.55, s * 0.35); ctx.fill();
+      ctx.fillStyle = '#ffc933'; Art.ellipse(ctx, x, y, s, s * 0.7); ctx.fill();
+      ctx.fillStyle = '#1b1b22'; ctx.fillRect(x - s * 0.15, y - s * 0.65, s * 0.3, s * 1.3);
     }
 
     knock(shelf) {
@@ -510,7 +665,11 @@
       const invisible = t.hidden || t.inVent || t.grace > 0;
       for (const dog of this.dogs) {
         dog.seeing = false;
-        if (dog.stun > 0) continue;
+        if (dog.stun > 0 || dog.state === 'panic') continue;          // bees: running blind, can't catch anyone
+        if (dog.state === 'honey') {                                  // licking honey: only bumping right into him counts
+          if (!invisible && Math.hypot(t.x - dog.x, t.y - dog.y) < C.DOG.touchDistance + (dog.boss ? 4 : 0)) { this.caught(dog); return; }
+          continue;
+        }
         if (t.hidden && this.hideBlown && Math.hypot(t.x - dog.x, t.y - dog.y) < 1.35 * T) {   // Pro: checked your box
           this.effects.push({ type: 'text', x: t.x, y: t.y - 40, text: 'FOUND YOU!', color: '#ff4d5e', t: 0, dur: 1.3, big: true });
           t.hidden = false; this.caught(dog); return;
@@ -683,6 +842,7 @@
       ctx.save();
       ctx.translate(0, top); ctx.scale(scale, scale); ctx.translate(-this.cam.x, -this.cam.y);
       ctx.drawImage(this.bg, 0, 0, mapW, mapH);
+      this.drawPropPatches(ctx);
 
       const a = this.anim;
       // exit glow
@@ -709,9 +869,18 @@
       // depth order: guards behind Toshi (higher up the screen) first, then Toshi, then guards in front of him
       for (const d of this.dogs) if (d.y <= t.y) this.drawDog(ctx, d);
       this.drawToshi(ctx, dt);
+      if (this.carrying && !t.hidden) Art.drawDecor(ctx, { kind: 'jar', at: [t.x / T - 0.5, (t.y - 30 + Math.sin(this.anim * 5) * 1.5) / T - 0.5], scale: 0.62, rot: Math.sin(this.anim * 3) * 6 }, T);
       for (const d of this.dogs) if (d.y > t.y) this.drawDog(ctx, d);
-      if (this.nearShelf && !t.hidden) this.bubble(ctx, this.nearShelf.x, this.nearShelf.y - 22, TCB.Input.touchMode ? 'KNOCK' : 'E: KNOCK');
-      else if (this.canHide && !t.hidden) this.bubble(ctx, t.x, t.y - 26, TCB.Input.touchMode ? 'HIDE' : 'SPACE: HIDE');
+      const tm = TCB.Input.touchMode;
+      if (this.carrying && !t.hidden) {                 // aim: where the jar will land
+        const tg = this.throwTarget(), pulse = 0.55 + 0.35 * Math.sin(this.anim * 6);
+        ctx.strokeStyle = `rgba(255,201,51,${pulse})`; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
+        ctx.beginPath(); ctx.moveTo(t.x, t.y - 20); ctx.quadraticCurveTo((t.x + tg.x) / 2, Math.min(t.y, tg.y) - 34, tg.x, tg.y); ctx.stroke(); ctx.setLineDash([]);
+        Art.ellipse(ctx, tg.x, tg.y + 4, 11, 5); ctx.stroke();
+        this.bubble(ctx, t.x, t.y - 50, tm ? 'THROW' : 'E: THROW');
+      } else if (this.nearShelf && !t.hidden) this.bubble(ctx, this.nearShelf.x, this.nearShelf.y - 22, tm ? 'KNOCK' : 'E: KNOCK');
+      else if (this.nearProp && !t.hidden) this.bubble(ctx, this.nearProp.x, this.nearProp.y - 22, (tm ? '' : 'E: ') + (this.nearProp.kind === 'jar' ? 'GRAB' : 'BEES'));
+      else if (this.canHide && !t.hidden) this.bubble(ctx, t.x, t.y - 26, tm ? 'HIDE' : 'SPACE: HIDE');
       this.drawEffects(ctx);
       ctx.restore();
 
@@ -793,7 +962,7 @@
 
     drawCones(ctx) {
       for (const d of this.dogs) {
-        if (d.stun > 0) continue;
+        if (d.stun > 0 || d.distracted) continue;          // licking honey / chased by bees: not looking
         const N = 40, pts = [];
         for (let i = 0; i <= N; i++) {
           const ang = d.angle - d.fov / 2 + d.fov * i / N;
@@ -835,6 +1004,19 @@
       if (d.stun > 0) d.walk = ((d.walk || 0) + 0.02) % 1;
       d._px = d.x; d._py = d.y;
       Art.drawDog(ctx, d.x, d.y, d.r, { t: d.t, seed: d.seed, facing: d.facing, angle: d.angle, walk: d.walk, face: Math.cos(d.angle) < -0.1 ? -1 : 1, boss: d.boss, stunned: d.stun > 0, moving: d.moving });
+      if (d.state === 'panic') {                       // the swarm chasing him
+        for (let i = 0; i < 7; i++) {
+          const a = d.t * (5 + i * 0.7) + i * 0.9, rr = 14 + 6 * Math.sin(d.t * 3 + i);
+          this.drawBee(ctx, d.x + Math.cos(a) * rr, Art.guardHeadY(d.y, d.r, d.boss) + 12 + Math.sin(a) * rr * 0.6, 3.4);
+        }
+      }
+      if (d.state === 'honey') {                       // happily licking
+        const hy = Art.guardHeadY(d.y, d.r, d.boss) - 2 - Math.abs(Math.sin(d.t * 4)) * 3;
+        ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('♥', d.x, hy); ctx.fillStyle = '#ff7ab0'; ctx.fillText('♥', d.x, hy);
+        return;
+      }
+      if (d.state === 'panic') return;
       // status icon above the head
       if (this.state === 'won') return;               // escaped: no alert/question icons or meters over the guards
       let icon = null, color = '#fff';
@@ -854,6 +1036,7 @@
 
     drawToshi(ctx, dt) {
       const t = this.toshi, a = this.anim;
+      if (t.hidden && t.hideKind === 'bush') return;              // tucked inside the bush
       if (t.grace > 0 && Math.floor(a * 16) % 2 === 0) return;     // blinking after smoke bomb
       if (Art.images.toshiSheet && !t.inVent && !(t.hidden && t.hideKind === 'T')) {   // animated hero sheet
         const [anim, frame] = this.toshiAnim(), S = TCB.TOSHI_SHEET.drawSize;
@@ -911,7 +1094,7 @@
       for (const e of this.effects) {
         const p = e.t / e.dur;
         if (e.type === 'ring') {
-          ctx.strokeStyle = `rgba(255,207,58,${0.6 * (1 - p)})`; ctx.lineWidth = 3;
+          ctx.strokeStyle = `rgba(${e.color || '255,207,58'},${0.6 * (1 - p)})`; ctx.lineWidth = 3;
           Art.circle(ctx, e.x, e.y, e.r * p); ctx.stroke();
           Art.circle(ctx, e.x, e.y, e.r * p * 0.6); ctx.stroke();
         } else if (e.type === 'text') {
@@ -938,6 +1121,21 @@
         } else if (e.type === 'step') {          // footstep noise ring
           ctx.strokeStyle = `rgba(255,255,255,${0.35 * (1 - p)})`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
           Art.circle(ctx, e.x, e.y, e.r * (0.25 + p * 0.75)); ctx.stroke(); ctx.setLineDash([]);
+        } else if (e.type === 'jar') {            // honey jar flying in an arc
+          const x = e.x0 + (e.x - e.x0) * p, h = Math.sin(p * Math.PI) * 30, y = e.y0 + (e.y - e.y0) * p - h;
+          ctx.fillStyle = 'rgba(15,22,39,0.25)'; Art.ellipse(ctx, x, e.y0 + 26 + (e.y - e.y0 - 26) * p + 4, 7, 3); ctx.fill();
+          Art.drawDecor(ctx, { kind: 'jar', at: [x / T - 0.5, y / T - 0.5], scale: 0.62, rot: e.rot + p * 540 }, T);
+        } else if (e.type === 'beeFly') {         // swarm flying from the hive to a bear
+          const d = e.dog, hy = Art.guardHeadY(d.y, d.r, d.boss) + 12;
+          for (let i = 0; i < 7; i++) {
+            const q = Math.min(1, p * (1 + i * 0.08)), j = Math.sin(e.t * 20 + i * 2) * 5;
+            this.drawBee(ctx, e.x0 + (d.x - e.x0) * q + j, e.y0 + (hy - e.y0) * q + Math.cos(e.t * 17 + i) * 5, 3.4);
+          }
+        } else if (e.type === 'bees') {           // no bear nearby: the swarm buzzes around the broken hive
+          for (let i = 0; i < 7; i++) {
+            const a = e.t * (4 + i * 0.6) + i, rr = 10 + 8 * Math.sin(e.t * 2 + i);
+            ctx.globalAlpha = 1 - p * p; this.drawBee(ctx, e.x + Math.cos(a) * rr, e.y - 10 + Math.sin(a) * rr * 0.6, 3.4); ctx.globalAlpha = 1;
+          }
         } else if (e.type === 'sparkle') {
           ctx.strokeStyle = `rgba(255,230,120,${1 - p})`; ctx.lineWidth = 2;
           for (let i = 0; i < 6; i++) {
