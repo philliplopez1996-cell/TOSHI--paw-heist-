@@ -12,6 +12,8 @@
 TCB.ASSET_PATHS = {
   // ---- animated hero sprite sheet (takes priority over the single `toshi` image)
   toshiSheet: 'assets/sprites/toshi-sheet.png',
+  // ---- animated guard: the flashlight bear (all guards; Big Dog is drawn bigger)
+  bearSheet:  'assets/sprites/bear-guard-sheet.png',
 
   // ---- sprites (square PNG, ~128x128, facing right, transparent background)
   toshi:   null,   // e.g. 'assets/sprites/toshi.png'
@@ -103,6 +105,17 @@ TCB.TOSHI_SHEET = {
 
 /* Title-screen Toshi animation (blink + tail wiggle), drawn over the round portrait of the title image.
    Frames are read left-to-right, top-to-bottom from titleToshiSheet. Fill this in when the sheet arrives. */
+/* Flashlight-bear guard sheet: 6 columns × 4 rows of 256×256 frames, transparent background.
+   Rows: 0 walking toward the camera, 1 away, 2 facing left, 3 facing right (6 different poses each).
+   A 5th row (another front walk) is kept in the file but not used.                                   */
+TCB.BEAR_SHEET = {
+  frameW: 256, frameH: 256, cols: 6,
+  rows: { down: 0, up: 1, left: 2, right: 3 },
+  feetY: 235,        // where the feet sit inside a frame
+  drawSize: 76,      // world units a 256 frame is drawn at (Toshi is 70); Big Dog ×1.25
+  stride: 40,        // world units walked per full 6-frame cycle
+};
+
 TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
 
 (function () {
@@ -429,6 +442,14 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       const t = o.t || 0;
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(ctx, x, y + r * 0.95, r, r * 0.32); ctx.fill();
       const bob = o.moving ? Math.abs(Math.sin(t * 9)) * -1.5 : 0;
+      if (this.images.bearSheet && this.drawBear(ctx, x, y, r, o)) {
+        if (o.stunned) {      // dizzy stars around the bear's head
+          const hy = this.guardHeadY(y, r, o.boss) + 8;
+          ctx.fillStyle = '#ffe066'; ctx.font = `${r * 0.8}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          for (let i = 0; i < 3; i++) { const a = t * 4 + i * TAU / 3; ctx.fillText('★', x + Math.cos(a) * r, hy + Math.sin(a) * r * 0.35); }
+        }
+        return;
+      }
       const key = o.boss && this.images.bossDog ? 'bossDog' : 'dog';
       if (this.images[key]) { this.sprite(ctx, key, x, y + bob, r * 2.8, o.face < 0); return; }
 
@@ -464,6 +485,24 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
         ctx.fillStyle = '#ffe066'; ctx.font = `${r * 0.8}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (let i = 0; i < 3; i++) { const a = t * 4 + i * TAU / 3; ctx.fillText('★', x + Math.cos(a) * r, y - r * 1.2 + Math.sin(a) * r * 0.35); }
       }
+    },
+
+    /** Flashlight bear from the sprite sheet. o: { angle, walk, moving, boss, stunned, t } */
+    drawBear(ctx, x, y, r, o) {
+      const B = TCB.BEAR_SHEET, img = this.images.bearSheet;
+      const a = o.angle || 0, c = Math.cos(a), s = Math.sin(a);
+      const row = Math.abs(c) > Math.abs(s) * 0.9 ? (c < 0 ? B.rows.left : B.rows.right) : (s > 0 ? B.rows.down : B.rows.up);
+      const col = o.moving || o.stunned ? Math.floor((o.walk || 0) * B.cols) % B.cols : 0;
+      const S = B.drawSize * (o.boss ? 1.25 : 1), feet = y + r * 0.95;
+      const k = S / B.frameW;
+      ctx.drawImage(img, col * B.frameW, row * B.frameH, B.frameW, B.frameH, x - S / 2, feet - B.feetY * k, S, S);
+      return true;
+    },
+    /** Height above the guard's centre where its status icon goes (sprite-aware). */
+    guardHeadY(y, r, boss) {
+      if (!this.images.bearSheet) return y - r - (boss ? 18 : 12);
+      const B = TCB.BEAR_SHEET, S = B.drawSize * (boss ? 1.25 : 1), k = S / B.frameW;
+      return y + r * 0.95 - (B.feetY - 40) * k - 6;      // just above the ears (the bear's head starts ~40 px into a frame)
     },
 
     /* ---------------- TOSHI COIN ---------------- */

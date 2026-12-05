@@ -705,8 +705,10 @@
       this.drawLasers(ctx);
       this.drawCameras(ctx);
       this.drawCones(ctx);
-      for (const d of this.dogs) this.drawDog(ctx, d);
+      // depth order: guards behind Toshi (higher up the screen) first, then Toshi, then guards in front of him
+      for (const d of this.dogs) if (d.y <= t.y) this.drawDog(ctx, d);
       this.drawToshi(ctx, dt);
+      for (const d of this.dogs) if (d.y > t.y) this.drawDog(ctx, d);
       if (this.nearShelf && !t.hidden) this.bubble(ctx, this.nearShelf.x, this.nearShelf.y - 22, TCB.Input.touchMode ? 'KNOCK' : 'E: KNOCK');
       else if (this.canHide && !t.hidden) this.bubble(ctx, t.x, t.y - 26, TCB.Input.touchMode ? 'HIDE' : 'SPACE: HIDE');
       this.drawEffects(ctx);
@@ -811,13 +813,17 @@
     }
 
     drawDog(ctx, d) {
-      Art.drawDog(ctx, d.x, d.y, d.r, { t: d.t, face: Math.cos(d.angle) < -0.1 ? -1 : 1, boss: d.boss, stunned: d.stun > 0, moving: d.moving });
+      // walk cycle follows the distance the guard actually moved (no foot sliding); spinning when stunned
+      if (d._px != null) d.walk = ((d.walk || 0) + Math.hypot(d.x - d._px, d.y - d._py) / TCB.BEAR_SHEET.stride) % 1;
+      if (d.stun > 0) d.walk = ((d.walk || 0) + 0.02) % 1;
+      d._px = d.x; d._py = d.y;
+      Art.drawDog(ctx, d.x, d.y, d.r, { t: d.t, angle: d.angle, walk: d.walk, face: Math.cos(d.angle) < -0.1 ? -1 : 1, boss: d.boss, stunned: d.stun > 0, moving: d.moving });
       // status icon above the head
       if (this.state === 'won') return;               // escaped: no alert/question icons or meters over the guards
       let icon = null, color = '#fff';
       if (d.suspicion >= C.DETECT.spottedAt) { icon = '!'; color = '#ff4d5e'; }
       else if (d.suspicion > 0 || d.state === 'investigate' || d.state === 'search') { icon = '?'; color = '#ffcf3a'; }
-      const hy = d.y - d.r - (d.boss ? 18 : 12);
+      const hy = Art.guardHeadY(d.y, d.r, d.boss);
       if (d.suspicion > 0) {                          // suspicion meter
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(d.x - 12, hy + 6, 24, 4);
         ctx.fillStyle = d.suspicion >= C.DETECT.spottedAt ? '#ff4d5e' : '#ffcf3a'; ctx.fillRect(d.x - 12, hy + 6, 24 * d.suspicion, 4);
