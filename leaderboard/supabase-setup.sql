@@ -1,5 +1,5 @@
 -- =========================================================================
--- Toshi: Cat Burglar — online Top 10 leaderboard (Supabase)
+-- Toshi: Paw Heist — online Top 10 leaderboard (Supabase)
 -- Paste ALL of this into Supabase → SQL Editor → New query → Run. Safe to run again.
 --
 -- One row per player (a random id kept on their phone). The game sends the

@@ -1,4 +1,4 @@
-# Toshi: Cat Burglar 🐱💰
+# Toshi: Paw Heist 🐱💰
 
 A mobile-friendly 2D stealth puzzle game. The Dog Syndicate stole the Toshi treasury and locked it in vaults around the city. Toshi, the chubby orange mascot of the Toshi meme coin on Base, sneaks in to steal it back.
 
@@ -11,10 +11,10 @@ Open `index.html` in a browser. That's it.
 
 ## Deploy to GitHub Pages
 
-1. Create a new repository on GitHub, e.g. `toshi-cat-burglar`.
+1. Create a new repository on GitHub, e.g. `TOSHI--paw-heist-`.
 2. Upload everything in this folder to the repository root (drag and drop on github.com works, or `git push`).
 3. Go to **Settings → Pages**, set **Source: Deploy from a branch**, branch `main`, folder `/ (root)`, and save.
-4. After a minute the game is live at `https://<your-username>.github.io/toshi-cat-burglar/`.
+4. After a minute the game is live at `https://<your-username>.github.io/TOSHI--paw-heist-/`.
 
 ## Controls
 

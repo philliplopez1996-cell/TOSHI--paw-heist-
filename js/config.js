@@ -1,5 +1,5 @@
 /* =========================================================================
-   Toshi: Cat Burglar — global config & tunables
+   Toshi: Paw Heist — global config & tunables
    -------------------------------------------------------------------------
    Everything you might want to balance lives here, so you never have to
    dig through game code to make dogs faster or gadgets cheaper.
@@ -12,7 +12,7 @@ TCB.CONFIG = {
   TILES_ACROSS_PHONE: 11,   // on narrow screens, zoom so roughly this many tiles fit across
   HUD_HEIGHT: 54,           // screen px reserved at the top for the HUD
   STARTING_LIVES: 9,
-  SAVE_KEY: 'toshi-cat-burglar-save-v1',
+  SAVE_KEY: 'toshi-cat-burglar-save-v1',   // (old internal name kept on purpose: changing it would wipe everyone's saves)
 
   TOSHI: {
     radius: 11,             // collision radius (world units)

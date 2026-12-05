@@ -95,7 +95,7 @@ TCB.UI = {
 
   /* Parts of the title image, in the image's own pixels [x, y, width, height]. */
   TITLE_REGIONS: {
-    logo:  [148, 561, 874, 377],   // TOSHI wordmark + CAT BURGLAR (gently "breathes")
+    logo:  [148, 561, 874, 377],   // TOSHI wordmark + PAW HEIST (gently "breathes")
     toshi: [314, 927, 536, 536],   // round Toshi portrait (tap twice to visit toshithecat.com)
   },
   TOSHI_SITE: 'https://www.toshithecat.com/',
@@ -152,7 +152,7 @@ TCB.UI = {
       const muted = !TCB.Save.data.settings.sound;
       this.show(`
         <div class="title-art" style="--r:${(IW / IH).toFixed(4)};aspect-ratio:${IW}/${IH}">
-          <img src="${P.titleScreen}" alt="Toshi: Cat Burglar — Top secret, Base chain. The Dog Syndicate stole the Toshi treasury and locked it in vaults across the city. Time to steal it back.">
+          <img src="${P.titleScreen}" alt="Toshi: Paw Heist — Top secret, Base chain. The Dog Syndicate stole the Toshi treasury and locked it in vaults across the city. Time to steal it back.">
           <div class="logo-pulse" style="${reg('logo')};${logoBg}" aria-hidden="true"></div>
           ${img.titleToshiSheet ? `<canvas class="title-toshi" data-title-toshi width="${TCB.TITLE_TOSHI.frameW}" height="${TCB.TITLE_TOSHI.frameH}" style="${reg('toshi')}" aria-hidden="true"></canvas>` : ''}
           <a class="toshi-link" href="${this.TOSHI_SITE}" target="_blank" rel="noopener" style="${reg('toshi')}" aria-label="Toshi — visit toshithecat.com"></a>
@@ -170,7 +170,7 @@ TCB.UI = {
     this.show(`
       <div class="title-wrap">
         <div class="stamp">TOP SECRET · BASE CHAIN</div>
-        <h1 class="logo">${logo}<small>CAT BURGLAR</small></h1>
+        <h1 class="logo">${logo}<small>PAW HEIST</small></h1>
         <div class="portrait">${portrait}</div>
         <p class="tag">The Dog Syndicate stole the Toshi treasury and locked it in vaults across the city.<b>Time to steal it back.</b></p>
         <button class="btn big" data-act="play">▶ PLAY</button>
@@ -290,7 +290,7 @@ TCB.UI = {
     this.show(`
       <div class="panel small">
         <h2>About</h2>
-        <p class="brief-text"><b>Toshi: Cat Burglar</b> is a fan-made game, not affiliated with Toshi.</p>
+        <p class="brief-text"><b>Toshi: Paw Heist</b> is a fan-made game, not affiliated with Toshi.</p>
         <p class="note">Version ${this.esc(String(window.TCB_VERSION || 'dev'))}</p>
         <p>Sneak through the Dog Syndicate's vaults and take the Toshi treasury back. Made for the Toshi community on Base.</p>
         ${this.backBtn()}
