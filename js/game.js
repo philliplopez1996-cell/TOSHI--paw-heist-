@@ -634,6 +634,9 @@
         });
       }
       this.bg = cv;
+      // rendered look: use the pre-baked level picture when it matches this map (swap in when it finishes loading)
+      const baked = Art.levelBackground(this.def, img => { this.bg = img; });
+      if (baked) this.bg = baked;
     }
 
     draw(ctx, vw, vh, dt) {
@@ -651,7 +654,7 @@
       const k = 1 - Math.pow(0.002, dt || 0);
       this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
 
-      ctx.fillStyle = Art.PAL.wallTop; ctx.fillRect(0, 0, vw, vh);
+      ctx.fillStyle = Art.stonePattern(ctx) || Art.PAL.wallTop; ctx.fillRect(0, 0, vw, vh);
       ctx.save();
       ctx.translate(0, top); ctx.scale(scale, scale); ctx.translate(-this.cam.x, -this.cam.y);
       ctx.drawImage(this.bg, 0, 0, mapW, mapH);
@@ -663,7 +666,10 @@
         ctx.fillRect(e.x * T - 3, e.y * T - 3, T + 6, T + 6);
       }
       // shelves' breakables
-      for (const s of this.shelves) Art.drawVase(ctx, s.x, s.y - 3, T * 0.8, !s.full);
+      for (const s of this.shelves) {
+        if (s.full && Art.images.shelfFull) { const z = T * 1.05; ctx.drawImage(Art.images.shelfFull, s.x - z / 2, s.y - z / 2, z, z); }   // bottle still on the (baked, empty) shelf
+        else Art.drawVase(ctx, s.x, s.y - 3, T * 0.8, !s.full);
+      }
       // coins
       for (const c of this.coins) if (!c.taken) Art.drawCoin(ctx, c.x, c.y + Math.sin(a * 3 + c.phase) * 2, 8, a + c.phase);
       // hide-spot hint
@@ -694,7 +700,8 @@
       for (const l of this.lasers) {
         // emitters
         for (const [x, y] of [[l.ax, l.ay], [l.bx, l.by]]) {
-          ctx.fillStyle = '#0F1627'; Art.rr(ctx, x - 7, y - 7, 14, 14, 3); ctx.fill();
+          if (Art.images.laserPost) ctx.drawImage(Art.images.laserPost, x - 12, y - 12, 24, 24);
+          else { ctx.fillStyle = '#0F1627'; Art.rr(ctx, x - 7, y - 7, 14, 14, 3); ctx.fill(); }
           ctx.fillStyle = l.active ? '#FF2D45' : (l.warn ? '#FB8308' : '#5a2a30');
           Art.circle(ctx, x, y, 3.5); ctx.fill();
         }
@@ -729,9 +736,12 @@
         ctx.strokeStyle = `rgba(${col},0.4)`; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
         // the camera itself
         ctx.save(); ctx.translate(c.x - Math.cos(c.base) * 7, c.y - Math.sin(c.base) * 7); ctx.rotate(c.angle);
-        ctx.fillStyle = '#d9dde8'; TCB.Art.rr(ctx, -6, -5, 16, 10, 3); ctx.fill();
-        ctx.strokeStyle = '#2b3152'; ctx.lineWidth = 1.2; ctx.stroke();
-        ctx.fillStyle = '#1a1c2a'; TCB.Art.circle(ctx, 9, 0, 3.6); ctx.fill();
+        if (Art.images.camera) { ctx.scale(-1, 1); ctx.drawImage(Art.images.camera, -12, -11, 22, 22); ctx.scale(-1, 1); }   // sprite lens faces left
+        else {
+          ctx.fillStyle = '#d9dde8'; TCB.Art.rr(ctx, -6, -5, 16, 10, 3); ctx.fill();
+          ctx.strokeStyle = '#2b3152'; ctx.lineWidth = 1.2; ctx.stroke();
+          ctx.fillStyle = '#1a1c2a'; TCB.Art.circle(ctx, 9, 0, 3.6); ctx.fill();
+        }
         ctx.fillStyle = (c.cd > 0 || Math.floor(this.anim * 2) % 2) ? '#ff3344' : '#5a2a30'; TCB.Art.circle(ctx, -2, -1, 1.8); ctx.fill();
         ctx.restore();
         if (c.suspicion > 0) {
@@ -876,8 +886,16 @@
           ctx.font = `900 ${e.big ? 16 : 11}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.globalAlpha = 1 - p * p;
           const y = e.y - p * 18;
-          ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(e.text, e.x, y);
-          ctx.fillStyle = e.color; ctx.fillText(e.text, e.x, y);
+          if (e.big) {                              // embossed lettering: dark drop, outline, glossy gradient fill
+            ctx.fillStyle = 'rgba(0,8,30,0.75)'; ctx.fillText(e.text, e.x + 1, y + 2);
+            ctx.lineWidth = 3.5; ctx.strokeStyle = '#0b1020'; ctx.strokeText(e.text, e.x, y);
+            const gr = ctx.createLinearGradient(0, y - 8, 0, y + 8);
+            gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, e.color); gr.addColorStop(1, 'rgba(0,0,0,0.35)');
+            ctx.fillStyle = e.color; ctx.fillText(e.text, e.x, y); ctx.fillStyle = gr; ctx.globalAlpha *= 0.55; ctx.fillText(e.text, e.x, y);
+          } else {
+            ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(e.text, e.x, y);
+            ctx.fillStyle = e.color; ctx.fillText(e.text, e.x, y);
+          }
           ctx.globalAlpha = 1;
         } else if (e.type === 'smoke') {
           for (let i = 0; i < 9; i++) {

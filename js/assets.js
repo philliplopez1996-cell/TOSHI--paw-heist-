@@ -17,14 +17,14 @@ TCB.ASSET_PATHS = {
   toshi:   null,   // e.g. 'assets/sprites/toshi.png'
   dog:     null,   // Dog Syndicate guard
   bossDog: null,   // Big Dog (level 5)
-  coin:    null,   // Toshi coin
+  coin:    'assets/props/coin.webp',   // Toshi coin (rendered gold, cat-ear T + paw stamp)
   hat:     null,   // outfit overlays, same size/position as toshi.png
   mask:    null,
   collar:  null,
   vase:    null,   // the breakable on top of shelves
 
   // ---- home screen images (any size PNG/JPG; leave null for the built-in look)
-  titleScreen:   'assets/ui/title-screen.jpg',
+  titleScreen:   'assets/ui/title-screen-rendered.webp',   // rendered-style remake of Coach's title (same layout; old: assets/ui/title-screen.jpg)
   titleToshiSheet: null, // Toshi blink + tail wiggle frames for the title portrait (see TCB.TITLE_TOSHI)   // Coach's full title screen art; its buttons become tappable (see UI.TITLE_HOTSPOTS)
   titleLogo:     null,   // the TOSHI wordmark, e.g. 'assets/ui/toshi-logo.png' (transparent PNG, wide)
   titlePortrait: null,   // round portrait of Toshi, e.g. 'assets/ui/toshi-portrait.png' (square)
@@ -33,10 +33,29 @@ TCB.ASSET_PATHS = {
   floor:   null,
   wall:    null,
   vent:    null,
-  box:     null,   // hide spot
+  box:     'assets/props/crate.webp',  // hide spot (rendered wooden crate)
   table:   null,   // hide spot
   shelf:   null,
   exit:    null,
+
+  // ---- rendered-style props/textures (Phill's look). Level floors/walls are pre-baked: see TCB.LEVEL_BG
+  shelfFull: 'assets/props/shelf.webp',      // shelf with the milk bottle (drawn until it's knocked off)
+  floorA:    'assets/props/floor_a.webp',    // stone floor tiles (checker tones)
+  floorB:    'assets/props/floor_b.webp',
+  laserPost: 'assets/props/laser_post.webp',
+  camera:    'assets/props/camera.webp',
+  wallTex:   'assets/props/wall_tex.webp',   // pale-blue stone, used around the map
+};
+
+/* Pre-rendered level backgrounds (floor, walls, runner, decals, crates, beds, shelves, vents, exit) made by
+   work/bake.py from levels.js. `sig` is a hash of the level map: if a map is edited and no longer matches,
+   the game falls back to drawing tiles in code, so a stale picture can never disagree with the real walls. */
+TCB.LEVEL_BG = {
+  'kibble-bank':         { src: 'assets/levels/kibble-bank.webp',         sig: 3927672562 },
+  'bone-street':         { src: 'assets/levels/bone-street.webp',         sig: 2532334715 },
+  'kennel-club':         { src: 'assets/levels/kennel-club.webp',         sig: 3439187937 },
+  'syndicate-safehouse': { src: 'assets/levels/syndicate-safehouse.webp', sig: 25387576 },
+  'big-dogs-vault':      { src: 'assets/levels/big-dogs-vault.webp',      sig: 4275196866 },
 };
 
 /* Layout of assets/sprites/toshi-sheet.png: 256x256 frames, one animation per row,
@@ -118,6 +137,8 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
      info: tx, ty, openBelow, vertical, and oN/oS/oE/oW (neighbour is open floor) */
   const tiles = {};
   tiles.floor = (ctx, px, py, s, info) => {
+    const fimg = TCB.Art.images[((info.tx + info.ty) & 1) ? 'floorB' : 'floorA'];
+    if (fimg) { ctx.drawImage(fimg, px, py, s, s); return; }
     ctx.fillStyle = ((info.tx + info.ty) & 1) ? PAL.floorB : PAL.floorA;
     ctx.fillRect(px, py, s, s);
     const h = hash(info.tx, info.ty);
@@ -206,11 +227,33 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
 
   /* --- the Art API used by the game ------------------------------------ */
   TCB.Art = {
-    images: {},
+    images: {}, _bgWait: {},
+    /** Map signature (same djb2-xor as work/bake.py). */
+    mapSig(rows) { let h = 5381; const s = rows.join('\n'); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return h; },
+    /** Baked background for a level, or null. If it's still loading, `later(img)` is called when it arrives. */
+    levelBackground(level, later) {
+      const e = TCB.LEVEL_BG[level.id];
+      if (!e || this.mapSig(level.map) !== e.sig) return null;
+      if (this.levelBg && this.levelBg[level.id]) return this.levelBg[level.id];
+      (this._bgWait[level.id] = this._bgWait[level.id] || []).push(later);
+      return null;
+    },
+    /** Stone pattern for the area around the map (cached per context). */
+    stonePattern(ctx) {
+      if (!this.images.wallTex) return null;
+      if (this._pat && this._patCtx === ctx) return this._pat;
+      this._patCtx = ctx; this._pat = ctx.createPattern(this.images.wallTex, 'repeat'); return this._pat;
+    },
     rr, circle, ellipse, pawPrint, PAL,
 
     /** Load every image listed in ASSET_PATHS, then call done(). */
     load(done) {
+      this.levelBg = {};
+      for (const id in TCB.LEVEL_BG) {                 // level pictures load quietly in the background
+        const img = new Image(); img.decoding = 'async';
+        img.onload = () => { this.levelBg[id] = img; (this._bgWait[id] || []).forEach(f => f(img)); delete this._bgWait[id]; };
+        img.src = TCB.LEVEL_BG[id].src;
+      }
       const keys = Object.keys(TCB.ASSET_PATHS).filter(k => TCB.ASSET_PATHS[k]);
       let left = keys.length;
       if (!left) return done();
@@ -388,7 +431,14 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
 
     /* ---------------- TOSHI COIN ---------------- */
     drawCoin(ctx, x, y, r, t = 0) {
-      if (this.sprite(ctx, 'coin', x, y, r * 2.4)) return;
+      const cimg = this.images.coin;
+      if (cimg) {                                   // rendered coin, with the same gentle spin
+        const sq = Math.abs(Math.cos(t * 2.2)) * 0.55 + 0.45, s = r * 2.5;
+        ctx.save(); ctx.translate(x, y);
+        ctx.fillStyle = 'rgba(4,18,80,0.28)'; ellipse(ctx, 1, r * 1.05, r * 0.85 * sq, r * 0.28); ctx.fill();
+        ctx.scale(sq, 1); ctx.drawImage(cimg, -s / 2, -s / 2, s, s); ctx.restore();
+        return;
+      }
       const squash = Math.abs(Math.cos(t * 2.2)) * 0.65 + 0.35; // spinning
       ctx.save(); ctx.translate(x, y); ctx.scale(squash, 1);
       ctx.fillStyle = PAL.coin; ctx.strokeStyle = PAL.outline; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';

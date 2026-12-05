@@ -89,12 +89,19 @@
 
     drawBackdrop(t, dt) {
       const ctx = this.ctx, w = this.vw, h = this.vh;
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#0052FE'); g.addColorStop(1, '#0046DC');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      // paw-print wallpaper
-      for (let y = 20, row = 0; y < h + 40; y += 64, row++) for (let x = (row % 2) * 40 + 20; x < w + 40; x += 80) {
-        TCB.Art.pawPrint(ctx, x, y, 9, 'rgba(63,125,255,0.55)');
+      const pat = this.stoneFloor(ctx);
+      if (pat) {                                   // rendered look: beveled blue stone floor with embossed paws
+        ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h);
+        const v = ctx.createRadialGradient(w * 0.45, h * 0.35, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.75);
+        v.addColorStop(0, 'rgba(0,30,120,0.22)'); v.addColorStop(1, 'rgba(0,8,40,0.55)');
+        ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#0052FE'); g.addColorStop(1, '#0046DC');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        for (let y = 20, row = 0; y < h + 40; y += 64, row++) for (let x = (row % 2) * 40 + 20; x < w + 40; x += 80) {
+          TCB.Art.pawPrint(ctx, x, y, 9, 'rgba(63,125,255,0.55)');
+        }
       }
       // sweeping searchlight
       const a = Math.sin(t * 0.6) * 0.6 + Math.PI / 2;
@@ -109,6 +116,23 @@
         TCB.Art.drawCoin(ctx, c.x * w, c.y * h, c.s, t + c.p);
         ctx.globalAlpha = 1;
       }
+    },
+
+    /** Menu backdrop tile (built once): 2x2 checker of the rendered floor stones, embossed paw on two of them. */
+    stoneFloor(ctx) {
+      const I = TCB.Art.images;
+      if (!I.floorA || !I.floorB) return null;
+      if (this._floorPat && this._floorPatCtx === ctx) return this._floorPat;
+      const S = 56, cv = document.createElement('canvas'); cv.width = cv.height = S * 2;
+      const c = cv.getContext('2d');
+      c.drawImage(I.floorA, 0, 0, S, S); c.drawImage(I.floorB, S, 0, S, S); c.drawImage(I.floorB, 0, S, S, S); c.drawImage(I.floorA, S, S, S, S);
+      for (const [x, y] of [[S * 0.5, S * 0.55], [S * 1.5, S * 1.55]]) {        // embossed: dark below-right, light above-left
+        TCB.Art.pawPrint(c, x + 1.2, y + 1.2, 11, 'rgba(0,10,50,0.45)');
+        TCB.Art.pawPrint(c, x - 0.8, y - 0.8, 11, 'rgba(170,210,255,0.28)');
+        TCB.Art.pawPrint(c, x, y, 11, 'rgba(20,70,190,0.9)');
+      }
+      this._floorPatCtx = ctx; this._floorPat = ctx.createPattern(cv, 'repeat');
+      return this._floorPat;
     },
 
     /* ---------------- flow ---------------- */

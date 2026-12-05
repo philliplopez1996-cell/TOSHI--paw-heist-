@@ -383,3 +383,122 @@ body.pro #joy::before {   /* Pro: inside this ring = sneaking (silent) */
 .lb.world td.pts { text-align: right; font-weight: 800; color: #FFC933; }
 .lb.world tr.you td { background: rgba(255,201,51,.14); }
 .lb.world tr.below td { border-top: 2px dashed rgba(169,223,255,.4); }
+
+/* =========================================================================
+   RENDERED-STYLE SKIN (Phill's look): deep-blue beveled stone panels framed by
+   pale-blue stone slabs, embossed gold buttons and coins, soft top-left light.
+   Overrides only colours/materials — layouts and sizes above stay the same.
+   ========================================================================= */
+:root {
+  --stone-blue: url('../assets/props/stone_blue.webp');
+  --stone-pale: url('../assets/props/wall_tex.webp');
+  --bevel-hi: rgba(255,255,255,.28);
+  --bevel-lo: rgba(2,10,48,.55);
+}
+/* panels: blue stone floor inside a pale stone frame (like a room in the vault) */
+.panel, .menu-list {
+  border: 9px solid transparent;
+  background:
+    linear-gradient(160deg, rgba(60,120,255,.20), rgba(0,10,60,.38)) padding-box,
+    var(--stone-blue) 0 0 / 64px 64px padding-box,
+    linear-gradient(150deg, #d6efff, #9cc8ec 55%, #6fa3d6) border-box;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    inset 0 2px 0 var(--bevel-hi), inset 0 -3px 0 var(--bevel-lo),
+    inset 0 10px 22px rgba(0,8,40,.45),
+    0 18px 40px rgba(0,0,0,.55);
+}
+.panel h2 {
+  color: #ffd75e;
+  background: linear-gradient(#fff2b8, #ffd34d 45%, #e09a12 60%, #ffcf4a);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  text-shadow: none; filter: drop-shadow(0 2px 0 #5a3a00) drop-shadow(0 4px 6px rgba(0,0,0,.6));
+}
+.panel h3 { border-bottom: 2px solid rgba(169,223,255,.35); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+/* recessed stone wells: stats, cards, check rows, briefing chips, toggles */
+.stats, .card, .checks li, .brief-stats span, .toggle-row, .mode-chip, .menu-list button, .lb.world tr.you td {
+  background: linear-gradient(rgba(0,14,70,.55), rgba(0,24,110,.45)), var(--stone-blue) 0 0 / 48px 48px;
+  border-color: rgba(169,223,255,.45);
+  box-shadow: inset 0 3px 6px rgba(0,6,40,.6), inset 0 -1px 0 rgba(255,255,255,.18);
+}
+.card, .toggle-row { border: 2px solid rgba(169,223,255,.45); }
+/* buttons: embossed gold-orange like the PLAY button, pale stone for secondary */
+.btn {
+  color: #2a1400;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.45), rgba(255,255,255,0) 55%), linear-gradient(#ffc061, #fb8308 52%, #d86a00);
+  border: 2px solid #7a3a00;
+  box-shadow: inset 0 2px 0 rgba(255,236,190,.8), inset 0 -3px 0 rgba(120,50,0,.55), 0 4px 0 #6b3300, 0 8px 18px rgba(0,0,0,.45);
+  text-shadow: 0 1px 0 rgba(255,230,180,.6);
+}
+.btn:active { box-shadow: inset 0 2px 4px rgba(90,40,0,.6), 0 1px 0 #6b3300; }
+.btn.alt {
+  color: #0b2f8a; text-shadow: 0 1px 0 rgba(255,255,255,.7);
+  background: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,0) 60%), var(--stone-pale) 0 0 / 160px 160px, #b9dcf6;
+  border: 2px solid #1d3f7a;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.85), inset 0 -3px 0 rgba(40,90,150,.45), 0 4px 0 #23477f, 0 8px 18px rgba(0,0,0,.4);
+}
+.btn.alt:active { box-shadow: inset 0 2px 4px rgba(20,50,100,.5), 0 1px 0 #23477f; }
+.btn.ghost {
+  color: #fff; background: rgba(0,16,70,.35); border: 2px solid rgba(190,226,255,.8);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 -2px 0 rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.35); text-shadow: 0 1px 2px #000;
+}
+.btn.danger-fill, .btn.pro, .seg.on.pro { background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,0) 50%), linear-gradient(#ff6b6b, #c0392b); border: 2px solid #5a0d0d; }
+.seg.on.rookie { background: linear-gradient(rgba(255,255,255,.4), rgba(255,255,255,0) 55%), linear-gradient(#ffc061, #fb8308); box-shadow: inset 0 -2px 0 rgba(120,50,0,.5); }
+.mode-toggle { background: linear-gradient(rgba(0,8,40,.7), rgba(0,8,40,.7)), var(--stone-blue) 0 0 / 48px; box-shadow: inset 0 3px 6px rgba(0,0,0,.6); }
+/* heist board: carved stone tiles with a gold rim */
+.lvl {
+  background: linear-gradient(160deg, rgba(80,140,255,.18), rgba(0,10,60,.45)), var(--stone-blue) 0 0 / 56px 56px;
+  border: 3px solid #e7a92a;
+  box-shadow: inset 0 2px 0 rgba(255,236,170,.55), inset 0 -3px 0 rgba(0,0,0,.45), 0 4px 0 #7a4b00, 0 8px 16px rgba(0,0,0,.4);
+}
+.lvl-num { color: #ffcf4a; text-shadow: 0 2px 0 #5a3a00, 0 0 8px rgba(255,190,60,.35); }
+.lvl.locked { border-color: #7d9cc4; box-shadow: inset 0 3px 6px rgba(0,0,0,.5); }
+/* coins: the rendered gold coin everywhere */
+.coin-ico {
+  width: 18px; height: 18px; border-radius: 0; box-shadow: none; vertical-align: -4px;
+  background: url('../assets/props/coin.webp') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.6));
+}
+.coin-num { color: #ffd34d; text-shadow: 0 1px 0 #5a3a00; }
+/* stamps: inked rubber stamp on stone */
+.stamp { background: rgba(255,250,240,.92); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.hideout-cv, .portrait { border-color: #cfe9ff; box-shadow: 0 0 0 3px var(--ink), inset 0 4px 10px rgba(0,0,0,.45), 0 6px 14px rgba(0,0,0,.4);
+  background: radial-gradient(circle at 50% 35%, rgba(80,150,255,.55), rgba(0,30,140,.7) 70%), var(--stone-blue) 0 0 / 48px; }
+/* HUD: dark stone bar, beveled stone pills */
+#hud { background: linear-gradient(rgba(6,14,40,.92), rgba(6,14,40,.55)); box-shadow: 0 2px 0 rgba(169,223,255,.25); }
+.hud-pill, .hud-btn {
+  background: linear-gradient(rgba(0,20,90,.55), rgba(0,30,120,.55)), var(--stone-blue) 0 0 / 40px 40px;
+  border: 2px solid #b9dcf6;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -2px 0 rgba(0,0,0,.45), 0 2px 4px rgba(0,0,0,.5);
+  text-shadow: 0 1px 2px #000;
+}
+#hud-level { color: #ffd34d; }
+#hint {
+  background: linear-gradient(rgba(4,12,40,.86), rgba(4,12,40,.86)), var(--stone-blue) 0 0 / 48px;
+  border: 2px solid rgba(169,223,255,.5); border-left: 6px solid #f0b429; box-shadow: 0 6px 14px rgba(0,0,0,.45);
+}
+/* BUSTED overlay: embossed red metal lettering on a stone plaque */
+.flash b {
+  color: #ff3b52; -webkit-text-stroke: 3px #3a0008;
+  background: linear-gradient(#ffb3bd, #ff3b52 45%, #b0001b 60%, #ff5466);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  text-shadow: none; filter: drop-shadow(0 5px 0 #4a000b) drop-shadow(0 10px 14px rgba(0,0,0,.6));
+}
+.flash span {
+  background: linear-gradient(rgba(0,10,50,.6), rgba(0,10,50,.6)), var(--stone-blue) 0 0 / 48px;
+  border: 3px solid #b9dcf6; box-shadow: 0 0 0 2px var(--ink), 0 8px 18px rgba(0,0,0,.5); text-shadow: 0 1px 2px #000;
+}
+.menu-pill { background: linear-gradient(rgba(0,30,130,.5), rgba(0,20,90,.6)), var(--stone-blue) 0 0 / 40px; border-color: #cfe9ff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 4px 0 var(--ink); }
+.act { background: radial-gradient(circle at 40% 30%, rgba(120,170,255,.5), rgba(10,30,100,.8)), var(--stone-blue) 0 0 / 40px; border-color: #b9dcf6; }
+.act.ready { background: radial-gradient(circle at 40% 30%, #fff2c0, #ffc933 40%, #c48400); border-color: #7a4b00; }
+#joy-knob { background: radial-gradient(circle at 40% 30%, #fff2c0, #ffc933 40%, #c48400); border-color: #7a4b00; }
+.switch { box-shadow: inset 0 2px 4px rgba(0,0,0,.5); }
+.switch i { background: radial-gradient(circle at 40% 35%, #fff, #cfe2f5); box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.field input { background: linear-gradient(rgba(255,255,255,.6), rgba(255,255,255,.6)), var(--stone-pale) 0 0 / 160px; }
+/* paw rating: embossed gold paw (SVG) instead of the emoji */
+.paw {
+  display: inline-block; width: 1em; height: 1em; filter: grayscale(1) brightness(.45) drop-shadow(0 1px 0 rgba(0,0,0,.5));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3b8'/%3E%3Cstop offset='.45' stop-color='%23ffc933'/%3E%3Cstop offset='1' stop-color='%23b77a00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)' stroke='%235a3a00' stroke-width='1.2'%3E%3Cellipse cx='12' cy='15.6' rx='5' ry='4.2'/%3E%3Cellipse cx='5.6' cy='10' rx='2.2' ry='2.7'/%3E%3Cellipse cx='9.4' cy='5.8' rx='2.2' ry='2.7'/%3E%3Cellipse cx='14.6' cy='5.8' rx='2.2' ry='2.7'/%3E%3Cellipse cx='18.4' cy='10' rx='2.2' ry='2.7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+.paw.on { filter: drop-shadow(0 2px 0 rgba(60,30,0,.6)) drop-shadow(0 0 6px rgba(255,200,60,.35)); }

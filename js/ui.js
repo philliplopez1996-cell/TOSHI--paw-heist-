@@ -32,7 +32,7 @@ TCB.UI = {
   fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
   coin(n) { return `<span class="coin-num"><i class="coin-ico"></i>${n}</span>`; },
   paws(n, anim) {
-    return `<div class="paws">${[0, 1, 2].map(i => `<span class="paw ${i < n ? 'on' : ''} ${anim ? 'anim' : ''}" style="animation-delay:${0.25 + i * 0.3}s">🐾</span>`).join('')}</div>`;
+    return `<div class="paws">${[0, 1, 2].map(i => `<span class="paw ${i < n ? 'on' : ''} ${anim ? 'anim' : ''}" style="animation-delay:${0.25 + i * 0.3}s" role="img" aria-label="paw"></span>`).join('')}</div>`;
   },
   levelCode(i) { return `${this.districtIndex(i) + 1}-${this.districtPos(i) + 1}`; },
   districtIndex(i) { return Math.max(0, TCB.DISTRICTS.findIndex(d => d.levels.includes(i))); },
@@ -88,15 +88,15 @@ TCB.UI = {
   /* Where the buttons sit on the title-screen image, in % of its width/height.
      If you swap in a new title image, measure its buttons and update these. */
   TITLE_HOTSPOTS: {
-    play:  { left: 21.8, top: 70.0, width: 56.2, height: 5.0, label: 'Play' },
-    howto: { left: 12.1, top: 77.6, width: 35.6, height: 4.5, label: 'How to play' },
-    sound: { left: 50.1, top: 77.6, width: 37.5, height: 4.5, label: 'Sound' },
+    play:  { left: 21.8, top: 68.7, width: 56.4, height: 4.8, label: 'Play' },          // measured on title-screen-rendered.webp
+    howto: { left: 12.0, top: 76.1, width: 35.6, height: 4.5, label: 'How to play' },
+    sound: { left: 50.1, top: 76.1, width: 37.7, height: 4.5, label: 'Sound' },
   },
 
   /* Parts of the title image, in the image's own pixels [x, y, width, height]. */
   TITLE_REGIONS: {
-    logo:  [140, 525, 828, 360],   // TOSHI wordmark + CAT BURGLAR (gently "breathes")
-    toshi: [297, 875, 510, 510],   // round Toshi portrait (tap twice to visit toshithecat.com)
+    logo:  [148, 561, 874, 377],   // TOSHI wordmark + CAT BURGLAR (gently "breathes")
+    toshi: [314, 927, 536, 536],   // round Toshi portrait (tap twice to visit toshithecat.com)
   },
   TOSHI_SITE: 'https://www.toshithecat.com/',
 
