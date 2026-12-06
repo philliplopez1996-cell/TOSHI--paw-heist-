@@ -374,7 +374,7 @@ TCB.UI = {
           ${price === null ? '<span class="maxed">MAX</span>' : `<button class="btn sm" data-act="buy" data-id="${g.id}" ${can ? '' : 'disabled'}>${this.coin(price)}</button>`}
         </div>`;
     }).join('');
-    const outfits = C.SHOP.outfits.map(o => {
+    const outfits = C.SHOP.outfits.map(o => {      // (not shown while outfits are "coming soon"; ready for when outfit art arrives)
       const owned = save.outfits.owned[o.id], on = save.outfits.equipped[o.id];
       if (TCB.Art.images.toshiSheet) {     // outfit art for the animated hero isn't made yet
         return `
@@ -412,7 +412,10 @@ TCB.UI = {
         </div>
         <div class="row"><button class="btn alt" data-act="levels">🗺 Heist board</button></div>
         <h3>Gadgets</h3><div class="cards">${gad}</div>
-        <h3>Outfits</h3><div class="cards">${outfits}</div>
+        <h3>Outfits <span class="soon-badge">COMING SOON</span></h3>
+        <div class="cards"><div class="card soon-card">
+          <div class="card-body"><b>New looks for Toshi are on the way</b><small>Disguises and heist gear for Toshi. Stay tuned!</small></div>
+        </div></div>
         <div class="row foot">
           <button class="btn ghost sm" data-act="title">Title</button>
           <button class="btn ghost sm" data-act="howto-hideout">How to play</button>

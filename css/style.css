@@ -515,3 +515,8 @@ body.pro #joy::before {   /* Pro: inside this ring = sneaking (silent) */
 .opensea-pill.icon-only {   /* (a class, not :has(), so older iPhones get it too) */
   width: 50px; height: 50px; min-height: 50px; padding: 0; justify-content: center; }
 .opensea-pill .os-logo { width: 28px; height: 28px; }
+/* Outfits: coming soon */
+.soon-badge { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: var(--gold);
+  color: var(--ink); font: 900 11px var(--font); letter-spacing: 1px; }
+.soon-card { justify-content: center; text-align: center; border-style: dashed; }
+.soon-card .card-body { align-items: center; }
