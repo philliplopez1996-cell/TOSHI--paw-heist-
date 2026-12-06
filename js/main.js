@@ -16,7 +16,7 @@
       this.canvas = document.getElementById('game');
       this.ctx = this.canvas.getContext('2d');
       this.save = TCB.Save.load();
-      TCB.Online.submit(this.save);               // catch up on any score made while offline
+      TCB.AntiCheat.lockRules();                  // game rules + levels can't be changed from the console
       TCB.Sfx.enabled = this.save.settings.sound;
       TCB.Input.init();
       TCB.UI.init(this);
@@ -40,6 +40,7 @@
         if (A.images.toshiSheet) for (let r = 0; r * TCB.TOSHI_SHEET.frame < A.images.toshiSheet.height; r++) A.sheetRow('toshiSheet', r, TCB.TOSHI_SHEET.frame);
         if (A.images.bearSheet) for (let r = 0; r * TCB.BEAR_SHEET.frameH < A.images.bearSheet.height; r++) A.sheetRow('bearSheet', r, TCB.BEAR_SHEET.frameH);
         TCB.UI.title();
+        if (TCB.Save.tampered) TCB.UI.flash('<b>Save reset</b><span>Your save data was changed outside the game, so progress was reset.</span>', 'red', 3500);
         requestAnimationFrame(t => { this.loop(t); requestAnimationFrame(() => window.TCB_BOOT && TCB_BOOT.done()); });   // reveal after the first frame is drawn
       }, f => window.TCB_BOOT && TCB_BOOT.set(0.15 + f * 0.85, labels[Math.min(labels.length - 1, Math.floor(f * labels.length))]));
     },
@@ -55,6 +56,10 @@
     /* ---------------- main loop ---------------- */
     loop(now) {
       const raw = Math.min(1, (now - (this.last || now)) / 1000);   // real elapsed time (for the on-screen/result timer)
+      // a second, independent clock (wall time) for the speed-hack check
+      const wallNow = Date.now(), wallDt = Math.min(1, Math.max(0, (wallNow - (this.lastWall || wallNow)) / 1000));
+      this.lastWall = wallNow;
+      if (this.state === 'playing') this.activeT = (this.activeT || 0) + wallDt;
       const dt = Math.min(0.05, raw);                              // simulation step stays clamped for stability
       this.last = now;
       const t = now / 1000;
@@ -173,6 +178,8 @@
     startLevel(i) {
       TCB.UI.clearHint();                  // don't carry a tutorial banner over from the previous vault
       this.levelIndex = i;
+      this.activeT = 0;
+      this.runTicket = TCB.Online.startRun(TCB.LEVELS[i].id, this.mode);   // server-timed ticket for the Top 10 (if online)
       this.game = new TCB.Game(TCB.LEVELS[i], this.save, {
         onHint: text => TCB.UI.hint(text),
         onSmoke: () => { this.save.gadgets.smoke = Math.max(0, this.save.gadgets.smoke - 1); TCB.Save.write(); },
@@ -209,6 +216,14 @@
 
     onWin(r) {
       const s = this.save, i = this.levelIndex, L = TCB.LEVELS[i];
+      const fair = TCB.AntiCheat.checkRun(L, r, this.activeT);
+      if (!fair.ok) {                              // impossible run: nothing counts
+        console.warn('[anti-cheat] run not counted:', fair.why.join(', '));
+        this.setState('results');
+        TCB.UI.results({ index: i, paws: 0, allCoins: false, ghost: false, coins: 0, totalCoins: r.totalCoins, time: r.time, par: r.par, mode: r.mode,
+          spotted: r.spotted, newCoins: 0, wallet: s.coins, newBest: false, daily: null, hasNext: false, rejected: true });
+        return;
+      }
       const allCoins = r.coins === r.totalCoins;
       const ghost = !r.spotted && r.time <= r.par;
       const paws = 1 + (allCoins ? 1 : 0) + (ghost ? 1 : 0);
@@ -228,7 +243,7 @@
         daily = { met: d.met, reward: d.reward, goal: this.dailyRun.goal.text };
       }
       TCB.Save.write();
-      TCB.Online.submit(s);                       // world Top 10 (no-op until Supabase is set up)
+      TCB.Online.finishRun(this.runTicket, s, r);     // world Top 10: the server re-checks the run and scores it
       this.setState('results');
       TCB.UI.results({
         index: i, paws, allCoins, ghost, coins: r.coins, totalCoins: r.totalCoins, time: r.time, par: r.par, mode: r.mode,
@@ -268,7 +283,7 @@
           const el = document.getElementById('profile-name');
           const name = (el ? el.value : '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
           s.profile.name = name || 'Agent Toshi'; TCB.Save.write(); TCB.UI.profile(s);
-          TCB.Online.submit(s);                   // update the name on the world board
+          TCB.Online.rename(s);                   // update the name on the world board
           break;
         }
         case 'settings': TCB.UI.settingsPanel(s); break;

@@ -24,6 +24,12 @@ TCB.Save = {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(TCB.CONFIG.SAVE_KEY)); } catch (e) { /* private mode etc. */ }
     const d = this.defaults();
+    this.tampered = false;
+    if (saved && typeof saved === 'object' && TCB.AntiCheat && !TCB.AntiCheat.sealOk(saved)) {
+      // the save was edited by hand: keep the player's name and settings, reset the progress
+      this.tampered = true;
+      saved = { settings: saved.settings, profile: saved.profile };
+    }
     if (saved && typeof saved === 'object') {
       Object.assign(d, saved);
       d.gadgets = Object.assign(this.defaults().gadgets, saved.gadgets);
@@ -32,12 +38,20 @@ TCB.Save = {
       d.profile = Object.assign(this.defaults().profile, saved.profile);
       d.daily = Object.assign(this.defaults().daily, saved.daily);
     }
+    delete d.seal;
     this.data = d;
+    if (this.tampered) this.write();
     return d;
   },
 
   write() {
-    try { localStorage.setItem(TCB.CONFIG.SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* storage full / blocked */ }
+    const out = Object.assign({}, this.data);
+    delete out.seal;
+    if (TCB.AntiCheat) out.seal = TCB.AntiCheat.seal(out);          // fingerprint: hand-edited saves are caught on load
+    try {
+      localStorage.setItem(TCB.CONFIG.SAVE_KEY, JSON.stringify(out));
+      if (TCB.AntiCheat) localStorage.setItem(TCB.AntiCheat.MARK, '1');
+    } catch (e) { /* storage full / blocked */ }
   },
 
   wipe() {

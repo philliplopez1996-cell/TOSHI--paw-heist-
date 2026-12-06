@@ -286,7 +286,7 @@ TCB.UI = {
   worldTop(s) {
     const box = () => document.getElementById('world-top');
     if (!TCB.Online.enabled()) return;
-    TCB.Online.submit(s).then(() => TCB.Online.top10(s)).then(rows => {
+    TCB.Online.top10(s).then(rows => {
       if (!box()) return;
       rows = Array.isArray(rows) ? rows : [];
       if (!rows.length) { box().innerHTML = '<p class="note">No scores yet. Finish a vault to be the first!</p>'; return; }
@@ -485,6 +485,19 @@ TCB.UI = {
   },
 
   results(r) {
+    if (r.rejected) {                                   // failed the fairness check (anti-cheat)
+      this.show(`
+        <div class="panel results">
+          <div class="stamp">RUN NOT COUNTED</div>
+          <h2>${TCB.LEVELS[r.index].name}</h2>
+          <p class="brief-text">Something about that run didn't add up (impossible time, coins or game speed), so it doesn't count toward your best, your wallet or the Top 10.</p>
+          <div class="row">
+            <button class="btn big" data-act="start" data-idx="${r.index}">↻ Try again</button>
+            <button class="btn alt" data-act="hideout">🏠 Hideout</button>
+          </div>
+        </div>`);
+      return;
+    }
     const nextBtn = r.hasNext
       ? `<button class="btn big" data-act="brief" data-idx="${r.index + 1}">▶ Next heist</button>`
       : `<p class="cleared">🏆 District cleared! The Dog Syndicate is shaking in its collars.</p>`;

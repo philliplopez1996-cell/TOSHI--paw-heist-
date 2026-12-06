@@ -8,6 +8,8 @@
    Until both are filled in, the Leaderboard screen just says the online
    board isn't switched on, and the game works exactly as before.
 
+   Every heist is checked by the server (start ticket + finish), which works out the score itself — the
+   phone can't just send a big number. Setup: leaderboard/supabase-setup.sql.
    Score = sum of a player's best score on every vault (Rookie + Pro):
      1000 for escaping + 100 per coin + 500 per paw
      + 20 per second under par, × 1.5 on Pro.
@@ -66,13 +68,32 @@ TCB.Online = {
     }, err => { if (timer) clearTimeout(timer); throw err; });
   },
 
-  /** Send this player's total score + name. Fire-and-forget; failures are ignored. */
-  submit(save) {
-    if (!this.enabled()) return Promise.resolve(false);
-    const score = this.totalScore(save);
-    if (score <= 0) return Promise.resolve(false);
-    return this.rpc('toshi_submit', { p_id: this.playerId(save), p_name: save.profile.name, p_score: score })
-      .then(() => true, () => false);
+  /** Ask the server for a ticket when a heist starts. The server notes the start time, so a run can't be
+      finished faster than real time allows. Returns a promise of the ticket id (or null when offline). */
+  startRun(levelId, mode) {
+    if (!this.enabled()) return Promise.resolve(null);
+    const save = TCB.Save.data;
+    return this.rpc('toshi_start_run', { p_id: this.playerId(save), p_level: levelId, p_mode: mode })
+      .then(id => id || null, () => null);
+  },
+
+  /** Report a finished heist. The phone only sends what happened (time, coins, spotted) — the server checks it
+      against the level's limits and its own clock, works out the paws and score itself, and keeps the best. */
+  finishRun(ticket, save, r) {
+    if (!this.enabled() || !ticket) return Promise.resolve(false);
+    return Promise.resolve(ticket).then(id => {
+      if (!id) return false;
+      return this.rpc('toshi_finish_run', {
+        p_run: id, p_id: this.playerId(save), p_name: save.profile.name,
+        p_time: Math.round(r.time * 100) / 100, p_coins: r.coins, p_spotted: !!r.spotted,
+      }).then(() => true, () => false);
+    });
+  },
+
+  /** Update the player's name on the board (score untouched). */
+  rename(save) {
+    if (!this.enabled() || !save.profile.id) return Promise.resolve(false);
+    return this.rpc('toshi_rename', { p_id: save.profile.id, p_name: save.profile.name }).then(() => true, () => false);
   },
 
   /** Top 10 rows [{ rank, name, score, is_you }] (+ your own row if you're lower). */
