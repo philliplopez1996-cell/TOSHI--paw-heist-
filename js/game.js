@@ -85,14 +85,29 @@
         this.panicT -= dt; this.suspicion = 0;
         if (this.panicT <= 0) { this.route = []; this.goHome(g); return; }
         if (!this.route.length) {
-          for (let k = 0; k < 8 && !this.route.length; k++) {
-            const tx = this.tx + Math.round((Math.random() * 2 - 1) * 3), ty = this.ty + Math.round((Math.random() * 2 - 1) * 3);
-            if ((tx !== this.tx || ty !== this.ty) && DOG_OK.includes(g.tile(tx, ty))) {
-              const route = g.findPath(this.tx, this.ty, tx, ty);
-              if (route && route.length) this.route = [{ x: ctr(this.tx), y: ctr(this.ty) }].concat(route);
+          // Flee: run to a spot as far as possible from Toshi (and from the smashed hive), up to 9 steps away.
+          const t = g.toshi, src = this.beeFrom || t, seen = new Map([[this.tx + ',' + this.ty, null]]), q = [[this.tx, this.ty, 0]];
+          let best = null, bestScore = -Infinity;
+          while (q.length) {
+            const [x, y, dd] = q.shift();
+            if (dd > 0) {
+              const px = ctr(x), py = ctr(y);
+              const score = Math.hypot(px - t.x, py - t.y) + 0.6 * Math.hypot(px - src.x, py - src.y) + Math.random() * T * 0.8;
+              if (score > bestScore) { bestScore = score; best = [x, y]; }
+            }
+            if (dd >= 9) continue;
+            for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = x + ax, ny = y + ay, k = nx + ',' + ny;
+              if (seen.has(k) || !DOG_OK.includes(g.tile(nx, ny))) continue;
+              seen.set(k, [x, y]); q.push([nx, ny, dd + 1]);
             }
           }
-          if (!this.route.length) { this.angle += dt * 8; return; }
+          if (best) {                                   // walk the BFS path back from the chosen spot
+            const path = []; let cur = best;
+            while (cur && !(cur[0] === this.tx && cur[1] === this.ty)) { path.unshift({ x: ctr(cur[0]), y: ctr(cur[1]) }); cur = seen.get(cur[0] + ',' + cur[1]); }
+            this.route = path;
+          }
+          if (!this.route.length) { this.angle += dt * 8; return; }   // cornered: spin in place swatting at bees
         }
       }
       if (this.route.length) {                   // walking somewhere
@@ -577,7 +592,7 @@
       for (const d of targets) {
         this.effects.push({ type: 'beeFly', x0: p.x, y0: p.y - 8, dog: d, t: 0, dur: 0.6, onDone: () => {
           if (d.stun > 0 || this.state !== 'play') return;
-          d.state = 'panic'; d.panicT = C.BEES.panic; d.route = []; d.honey = null; d.suspicion = 0; d.seeing = false;
+          d.state = 'panic'; d.panicT = C.BEES.panic; d.route = []; d.honey = null; d.suspicion = 0; d.seeing = false; d.beeFrom = { x: p.x, y: p.y };
           this.effects.push({ type: 'text', x: d.x, y: d.y - 40, text: 'AAH!', color: '#ff9a3c', t: 0, dur: 0.9 });
         } });
       }
