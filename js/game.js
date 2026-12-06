@@ -973,7 +973,7 @@
     guardPose(d, dt) {
       if (d.seed == null) d.seed = Math.random();
       d.facing = Art.bearFacing(d.angle, d.facing);
-      const lens = Art.images.bearSheet ? Art.bearLens(d.x, d.y, d.r, d.facing, d.boss) : [d.x, d.y];
+      const lens = Art.images.bearSheet ? Art.bearLens(d.x, d.y, d.r, d.facing, d.boss, d.moving && d.stun <= 0) : [d.x, d.y];
       if (!d.lens || !(dt > 0)) d.lens = lens.slice();
       else { const k = 1 - Math.exp(-dt / 0.1); d.lens[0] += (lens[0] - d.lens[0]) * k; d.lens[1] += (lens[1] - d.lens[1]) * k; }
       // the beam always starts at the flashlight, a little in front of the bear's centre

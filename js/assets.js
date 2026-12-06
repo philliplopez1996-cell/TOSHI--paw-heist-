@@ -108,16 +108,21 @@ TCB.TOSHI_SHEET = {
 
 /* Title-screen Toshi animation (blink + tail wiggle), drawn over the round portrait of the title image.
    Frames are read left-to-right, top-to-bottom from titleToshiSheet. Fill this in when the sheet arrives. */
-/* Flashlight-bear guard sheet: 6 columns × 5 rows of 256×256 frames, transparent background.
-   Rows: 0 walking toward the camera, 1 away, 2 facing left, 3 facing right (6 different poses each).
+/* Flashlight-bear guard sheet (Coach's v2 sheet, made with Muse): 6 columns × 10 rows of 256×256 frames.
+   Every frame is lined up: feet on y=235, head centred on x=128.
+   Walk rows (6 poses each): 0 down (toward camera), 1 up, 2 left, 3 right,
+                             6 down-right, 7 down-left (down-right mirrored), 8 up-left, 9 up-right.
+   Row 5 = standing guard (idle loop, facing the camera).
    Row 4 = blink frames made from the standing frames' own pixels:
-     [down half-closed, down closed, left half, left closed, right half, right closed].              */
+     [front half-closed, front closed, left half, left closed, right half, right closed].            */
 TCB.BEAR_SHEET = {
   frameW: 256, frameH: 256, cols: 6,
-  rows: { down: 0, up: 1, left: 2, right: 3 },
+  rows: { down: 0, up: 1, left: 2, right: 3, downRight: 6, downLeft: 7, upLeft: 8, upRight: 9 },
+  idleRow: 5, idleFps: 6,
   blink: { row: 4, down: 0, left: 2, right: 4 },          // first column of each facing's [half, closed] pair
-  // where the flashlight lens sits in each facing's frames (frame pixels) — the light beam starts here
-  lens: { down: [82, 128], up: [128, 112], left: [66, 138], right: [186, 140] },
+  // where the flashlight sits in each facing's frames (frame pixels) — the light beam starts here
+  lens: { down: [82, 128], up: [128, 112], left: [66, 138], right: [186, 140],
+          downRight: [80, 135], downLeft: [176, 135], upLeft: [78, 138], upRight: [189, 133], idle: [82, 205] },
   feetY: 235,        // where the feet sit inside a frame
   drawSize: 76,      // world units a 256 frame is drawn at (Toshi is 70); Big Dog ×1.25
   stride: 28,        // world units walked per full 6-frame cycle (≈10 frames/s at patrol speed: feet don't slide)
@@ -529,14 +534,16 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     /** Which way the bear sprite faces for an aim angle. Keeps the current facing until the aim is clearly
         (~12°) past the halfway line, so the picture never flickers between two directions mid-turn. */
     bearFacing(angle, prev) {
-      const centre = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+      const Q = Math.PI / 4;
+      const centre = { right: 0, downRight: Q, down: 2 * Q, downLeft: 3 * Q, left: 4 * Q, upLeft: -3 * Q, up: -2 * Q, upRight: -Q };
       const off = f => Math.abs(Math.atan2(Math.sin(angle - centre[f]), Math.cos(angle - centre[f])));
-      if (prev && off(prev) < Math.PI / 4 + 0.21) return prev;
+      if (prev && centre[prev] != null && off(prev) < Q / 2 + 0.14) return prev;     // 8 directions, with a little stickiness
       return Object.keys(centre).reduce((best, f) => (off(f) < off(best) ? f : best), 'right');
     },
     /** World position of the flashlight lens for a bear standing at (x, y). */
-    bearLens(x, y, r, facing, boss) {
-      const B = TCB.BEAR_SHEET, S = B.drawSize * (boss ? 1.25 : 1), k = S / B.frameW, L = B.lens[facing];
+    bearLens(x, y, r, facing, boss, moving) {
+      const B = TCB.BEAR_SHEET, S = B.drawSize * (boss ? 1.25 : 1), k = S / B.frameW;
+      const L = (!moving && facing === 'down' ? B.lens.idle : B.lens[facing]) || B.lens.down;
       return [x - S / 2 + L[0] * k, y + r * 0.95 - (B.feetY - L[1]) * k];
     },
     /** Flashlight bear from the sprite sheet.
@@ -561,10 +568,11 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       else {
         const t = (o.t || 0) + (o.seed || 0) * 7;
         const br = Math.sin(t * 2.1);                       // slow breathing: a little taller, a little narrower
-        sy = 1 + 0.022 * br; sx = 1 - 0.01 * br;
+        sy = 1 + 0.012 * br; sx = 1 - 0.006 * br;
+        if (facing === 'down') { row = B.idleRow; col = Math.floor(t * B.idleFps) % B.cols; }   // standing-guard loop
         // blink every ~3.2 s (each bear on its own rhythm): half → closed → half
-        const p = (t % 3.2) / 3.2 * 3.2;
-        if (facing !== 'up' && p < 0.24) {
+        const p = t % 3.2;
+        if (B.blink[facing] != null && p < 0.24) {
           row = B.blink.row; col = B.blink[facing] + (p >= 0.06 && p < 0.18 ? 1 : 0);
         }
       }
