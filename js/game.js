@@ -237,7 +237,7 @@
       this.cam = null;
       this.canHide = false; this.nearShelf = null;
       // bear-set props from the decor list: bushes (hide), honey jars (grab + throw), hives (bees)
-      this.props = []; this.honeySpots = []; this.carrying = null; this.nearProp = null; this.nearBush = null;
+      this.props = []; this.honeySpots = []; this.brokenHives = []; this.carrying = null; this.nearProp = null; this.nearBush = null;
       for (const d of (level.decor || [])) {
         const kind = d.kind === 'bushRustled' ? 'bush' : d.kind;
         if (kind !== 'bush' && kind !== 'jar' && kind !== 'hive') continue;
@@ -339,7 +339,7 @@
           if (p.used) continue;
           const d = Math.hypot(p.x - t.x, p.y - t.y);
           if (p.kind === 'bush') { if (d < bb) { bb = d; this.nearBush = p; } }
-          else if (d < bj && !(p.kind === 'jar' && this.carrying)) { bj = d; this.nearProp = p; }
+          else if (d < bj && !this.carrying) { bj = d; this.nearProp = p; }
         }
         if (this.nearBush) this.canHide = true; }
       let bestD = C.DISTRACT.interactRange * T;
@@ -357,8 +357,7 @@
         if (t.hidden) this.say('Pop out first', '#ffe066');
         else if (this.carrying) this.throwJar();
         else if (this.nearShelf) this.knock(this.nearShelf);
-        else if (this.nearProp && this.nearProp.kind === 'jar') this.grabJar(this.nearProp);
-        else if (this.nearProp && this.nearProp.kind === 'hive') this.releaseBees(this.nearProp);
+        else if (this.nearProp) this.grabJar(this.nearProp);          // honey jar or beehive: pick it up
         else this.say('Get next to a shelf, honey jar or beehive', '#ffe066');
       }
       // moving pops Toshi out of hiding — but only after the stick was let go once,
@@ -520,11 +519,13 @@
     }
 
     /* ---------- bear-set props ---------- */
+    /** Pick up a honey jar or a beehive; Toshi carries it over his head until he throws it. */
     grabJar(p) {
       p.used = true; this.carrying = p; this.coverProp(p);
       this.playToshi('coin');
       TCB.Sfx.play('grab');
-      this.effects.push({ type: 'text', x: p.x, y: p.y - 18, text: 'honey!', color: '#ffc933', t: 0, dur: 0.9 });
+      if (p.kind === 'hive') TCB.Sfx.play('bees');
+      this.effects.push({ type: 'text', x: p.x, y: p.y - 18, text: p.kind === 'hive' ? 'bzz…' : 'honey!', color: '#ffc933', t: 0, dur: 0.9 });
     }
 
     /** Where a thrown jar would land right now (Toshi's facing, up to throwRange, short of walls). */
@@ -541,7 +542,8 @@
       this.playToshi('knock');
       if (Math.abs(Math.cos(tg.a)) > 0.3) t.face = Math.cos(tg.a) > 0 ? 1 : -1;
       TCB.Sfx.play('throw');
-      this.effects.push({ type: 'jar', x0: t.x, y0: t.y - 26, x: tg.x, y: tg.y, t: 0, dur: C.HONEY.flight, rot: p.d.rot || 0, onDone: () => this.landJar(tg.x, tg.y, p) });
+      this.effects.push({ type: 'jar', kind: p.kind, x0: t.x, y0: t.y - 26, x: tg.x, y: tg.y, t: 0, dur: C.HONEY.flight, rot: p.d.rot || 0,
+        onDone: () => (p.kind === 'hive' ? this.landHive(tg.x, tg.y) : this.landJar(tg.x, tg.y, p)) });
     }
 
     landJar(x, y, p) {
@@ -559,9 +561,15 @@
       if (came) setTimeout(() => TCB.Sfx.play('hmm'), 300);
     }
 
+    /** A thrown beehive smashes: it stays broken where it landed and the swarm goes after nearby bears. */
+    landHive(x, y) {
+      this.brokenHives.push({ x, y, rot: (Math.random() * 40 - 20) | 0, flip: Math.random() < 0.5 });
+      TCB.Sfx.play('splat');
+      this.effects.push({ type: 'ring', x, y, r: C.BEES.radius * T, t: 0, dur: 0.9, color: '255,214,46' });
+      this.releaseBees({ x, y });
+    }
+
     releaseBees(p) {
-      p.used = true; this.coverProp(p);
-      this.playToshi('knock');
       TCB.Sfx.play('bees');
       const R = C.BEES.radius * T, targets = this.dogs.filter(d => d.stun <= 0 && Math.hypot(d.x - p.x, d.y - p.y) <= R);
       this.effects.push({ type: 'text', x: p.x, y: p.y - 18, text: 'BZZZ!', color: '#ffd62e', t: 0, dur: 1.2, big: true });
@@ -602,8 +610,8 @@
         if (!P) continue;
         if (P.dx != null) ctx.drawImage(this.bg, (P.x + P.dx) * k, (P.y + P.dy) * k, P.w * k, P.h * k, P.x, P.y, P.w, P.h);
         else Art.tile(ctx, 'floor', P.tx * T, P.ty * T, T, { tx: P.tx, ty: P.ty });
-        if (p.kind === 'hive') Art.drawDecor(ctx, Object.assign({}, p.d, { kind: 'hiveBroken' }), T);
       }
+      for (const h of this.brokenHives) Art.drawDecor(ctx, { kind: 'hiveBroken', at: [h.x / T - 0.5, h.y / T - 0.5], rot: h.rot, flip: h.flip }, T);
       for (const h of this.honeySpots) Art.drawDecor(ctx, { kind: 'jarTipped', at: [h.x / T - 0.5, h.y / T - 0.5], rot: h.rot, flip: h.flip }, T);
       for (const p of this.props) {                       // bush rustling as Toshi ducks in / pops out
         if (p.kind !== 'bush' || !(p.rustle > 0)) continue;
@@ -889,7 +897,7 @@
       // depth order: guards behind Toshi (higher up the screen) first, then Toshi, then guards in front of him
       for (const d of this.dogs) if (d.y <= t.y) this.drawDog(ctx, d);
       this.drawToshi(ctx, dt);
-      if (this.carrying && !t.hidden) Art.drawDecor(ctx, { kind: 'jar', at: [t.x / T - 0.5, (t.y - 30 + Math.sin(this.anim * 5) * 1.5) / T - 0.5], scale: 0.62, rot: Math.sin(this.anim * 3) * 6 }, T);
+      if (this.carrying && !t.hidden) Art.drawDecor(ctx, { kind: this.carrying.kind, at: [t.x / T - 0.5, (t.y - 30 + Math.sin(this.anim * 5) * 1.5) / T - 0.5], scale: 0.62, rot: Math.sin(this.anim * 3) * 6 }, T);
       for (const d of this.dogs) if (d.y > t.y) this.drawDog(ctx, d);
       const tm = TCB.Input.touchMode;
       if (this.carrying && !t.hidden) {                 // aim: where the jar will land
@@ -899,7 +907,7 @@
         Art.ellipse(ctx, tg.x, tg.y + 4, 11, 5); ctx.stroke();
         this.bubble(ctx, t.x, t.y - 50, tm ? 'THROW' : 'E: THROW');
       } else if (this.nearShelf && !t.hidden) this.bubble(ctx, this.nearShelf.x, this.nearShelf.y - 22, tm ? 'KNOCK' : 'E: KNOCK');
-      else if (this.nearProp && !t.hidden) this.bubble(ctx, this.nearProp.x, this.nearProp.y - 22, (tm ? '' : 'E: ') + (this.nearProp.kind === 'jar' ? 'GRAB' : 'BEES'));
+      else if (this.nearProp && !t.hidden) this.bubble(ctx, this.nearProp.x, this.nearProp.y - 22, (tm ? '' : 'E: ') + 'GRAB');
       else if (this.canHide && !t.hidden) this.bubble(ctx, t.x, t.y - 26, tm ? 'HIDE' : 'SPACE: HIDE');
       this.drawEffects(ctx);
       ctx.restore();
@@ -1144,7 +1152,7 @@
         } else if (e.type === 'jar') {            // honey jar flying in an arc
           const x = e.x0 + (e.x - e.x0) * p, h = Math.sin(p * Math.PI) * 30, y = e.y0 + (e.y - e.y0) * p - h;
           ctx.fillStyle = 'rgba(15,22,39,0.25)'; Art.ellipse(ctx, x, e.y0 + 26 + (e.y - e.y0 - 26) * p + 4, 7, 3); ctx.fill();
-          Art.drawDecor(ctx, { kind: 'jar', at: [x / T - 0.5, y / T - 0.5], scale: 0.62, rot: e.rot + p * 540 }, T);
+          Art.drawDecor(ctx, { kind: e.kind || 'jar', at: [x / T - 0.5, y / T - 0.5], scale: 0.62, rot: e.rot + p * 540 }, T);
         } else if (e.type === 'beeFly') {         // swarm flying from the hive to a bear
           const d = e.dog, hy = Art.guardHeadY(d.y, d.r, d.boss) + 12;
           for (let i = 0; i < 7; i++) {
