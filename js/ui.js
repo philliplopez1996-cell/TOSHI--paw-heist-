@@ -99,6 +99,8 @@ TCB.UI = {
     toshi: [314, 927, 536, 536],   // round Toshi portrait (tap twice to visit toshithecat.com)
   },
   TOSHI_SITE: 'https://www.toshithecat.com/',
+  // Toshi's NFToshis 2.0 collection (by ToshiTheCat, on Base) — linked from the official toshithecat.com site
+  OPENSEA_COLLECTION: 'https://opensea.io/collection/nftoshis-2-0-7',
 
   esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
 
@@ -114,6 +116,7 @@ TCB.UI = {
       daily: svg(`${ears(5.2, 15, 7, 3.4, '#FB8308')}<rect x="4" y="7" width="16" height="13.5" rx="2.5" fill="#fff" ${O}/><path d="M4 11 h16" ${O}/><path d="M4 9.5 a2.5 2.5 0 0 1 2.5 -2.5 h11 a2.5 2.5 0 0 1 2.5 2.5 v1.5 h-16z" fill="#FB8308" ${O}/><path d="M8.6 15.6 l2.2 2.2 l4.6 -4.6" fill="none" stroke="#18C97A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`),
       howto: svg(`${ears(5.6, 14.6, 8, 3.6, '#A9DFFF')}<circle cx="12" cy="13.5" r="7.8" fill="#A9DFFF" ${O}/><path d="M9.6 11.6 a2.5 2.4 0 1 1 3.6 2.2 c-0.9 0.5 -1.2 1 -1.2 1.9" fill="none" stroke="#0F1627" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.15" fill="#0F1627"/>`),
       settings: svg(`${ears(5.4, 14.8, 7.2, 3.4, '#A9DFFF')}${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="10.4" y="5.6" width="3.2" height="4" rx="0.9" fill="#A9DFFF" ${O} transform="rotate(${a} 12 14)"/>`).join('')}<circle cx="12" cy="14" r="5.6" fill="#A9DFFF" ${O}/><circle cx="12" cy="14" r="2.2" fill="#fff" ${O}/>`),
+      collection: svg(`${ears(5.4, 14.8, 5.6, 3.2, '#FFC933')}<rect x="3.5" y="5.6" width="17" height="15" rx="3" fill="#FFC933" ${O}/><rect x="6.3" y="8.4" width="11.4" height="9.4" rx="1.6" fill="#0052FE" ${O}/><path d="M8.6 16.6 c0 -3 1.4 -4.6 3.4 -4.6 s3.4 1.6 3.4 4.6z M9.4 13.2 l0.6 -2.2 l1.6 1.3 M14.6 13.2 l-0.6 -2.2 l-1.6 1.3" fill="#fff" ${O}/>`),
       about: svg(`${ears(5.6, 14.6, 8, 3.6, '#fff')}<circle cx="12" cy="13.5" r="7.8" fill="#fff" ${O}/><circle cx="12" cy="9.9" r="1.3" fill="#0052FE"/><path d="M12 12.8 v5" stroke="#0052FE" stroke-width="2.4" stroke-linecap="round"/>`),
     };
   })(),
@@ -161,8 +164,10 @@ TCB.UI = {
           <button class="hot" style="${pos('howto')}" data-act="howto" aria-label="How to play"></button>
           <button class="hot ${muted ? 'muted' : ''}" style="${pos('sound')}" data-act="sound" aria-label="Sound">${muted ? '🔇 Sound off' : ''}</button>
         </div>
-        ${this.titleMenu()}`, 'title-full');
+        ${this.titleMenu()}
+        ${this.openseaButton()}`, 'title-full');
       this.bindToshiLink();
+      this.bindLeaveLink(this.screen.querySelector('.opensea-pill'), this.screen.querySelector('.opensea-toast'));
       return;
     }
     const logo = img.titleLogo ? `<img class="logo-img" src="${P.titleLogo}" alt="TOSHI">` : `<span class="logo-text">TOSHI</span>`;
@@ -179,6 +184,30 @@ TCB.UI = {
           <button class="btn ghost" data-act="sound">${this.soundLabel()}</button>
         </div>
       </div>`, 'title');
+  },
+
+  /** Top-right button to Toshi's NFToshis 2.0 collection on OpenSea. Uses OpenSea's official logo if the file
+      assets/ui/opensea-logo.png is added (ASSET_PATHS.openseaLogo); otherwise a Toshi-style collection icon. */
+  openseaButton() {
+    const logo = TCB.Art.images.openseaLogo;
+    const icon = logo ? `<img class="mi os-logo" src="${TCB.v(TCB.ASSET_PATHS.openseaLogo)}" alt="">` : this.ICONS.collection;
+    return `
+      <div class="opensea-wrap">
+        <a class="menu-pill opensea-pill" href="${this.OPENSEA_COLLECTION}" target="_blank" rel="noopener" aria-label="NFToshis 2.0 on OpenSea">${icon} OpenSea</a>
+        <div class="opensea-toast hidden" role="status">Leaving the game for the NFToshis 2.0 collection on OpenSea. Tap again to go.</div>
+      </div>`;
+  },
+
+  /** First tap warns, second tap (within 5 s) follows the link in a new tab. */
+  bindLeaveLink(link, toast) {
+    if (!link || !toast) return;
+    let armed = false, timer = null;
+    const disarm = () => { armed = false; toast.classList.add('hidden'); };
+    link.addEventListener('click', e => {
+      TCB.Sfx.unlock(); TCB.Sfx.play('click');
+      if (!armed) { e.preventDefault(); armed = true; toast.classList.remove('hidden'); clearTimeout(timer); timer = setTimeout(disarm, 5000); }
+      else { clearTimeout(timer); disarm(); }
+    });
   },
 
   /** First tap on Toshi warns, second tap (within 5 s) follows the link in a new tab. */
