@@ -193,7 +193,7 @@ TCB.UI = {
     const icon = logo ? `<img class="mi os-logo" src="${TCB.v(TCB.ASSET_PATHS.openseaLogo)}" alt="">` : this.ICONS.collection;
     return `
       <div class="opensea-wrap">
-        <a class="menu-pill opensea-pill" href="${this.OPENSEA_COLLECTION}" target="_blank" rel="noopener" aria-label="NFToshis 2.0 on OpenSea">${icon} OpenSea</a>
+        <a class="menu-pill opensea-pill${logo ? ' icon-only' : ''}" href="${this.OPENSEA_COLLECTION}" target="_blank" rel="noopener" aria-label="NFToshis 2.0 on OpenSea" title="NFToshis 2.0 on OpenSea">${icon}${logo ? '' : ' OpenSea'}</a>
         <div class="opensea-toast hidden" role="status">Leaving the game for the NFToshis 2.0 collection on OpenSea. Tap again to go.</div>
       </div>`;
   },
