@@ -15,7 +15,7 @@ TCB.ASSET_PATHS = {
   // ---- animated guard: the flashlight bear (all guards; Big Dog is drawn bigger)
   bearSheet:  'assets/sprites/bear-guard-sheet.webp',
   // ---- OpenSea button on the home screen: drop OpenSea's official logo here (from their brand page) to use it
-  openseaLogo: null,          // e.g. 'assets/ui/opensea-logo.png'
+  openseaLogo: 'assets/ui/opensea-logo.png',   // OpenSea's logo (white on transparent), supplied by Coach
 
   // ---- sprites (square PNG, ~128x128, facing right, transparent background)
   toshi:   null,   // e.g. 'assets/sprites/toshi.png'
