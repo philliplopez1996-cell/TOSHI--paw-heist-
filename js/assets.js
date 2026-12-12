@@ -484,8 +484,8 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
       if (this.images.bearSheet) {           // bear: ground shadow sized to his feet, same style as Toshi's
         const z0 = o.boss ? 1.25 : 1, fy = y + r * 0.95;
         const z = z0 * (o.moving && !o.stunned ? 1 - Math.abs(Math.sin((o.walk || 0) * 2 * Math.PI)) * 0.08 : 1);
-        ctx.fillStyle = 'rgba(15,22,39,0.3)'; ellipse(ctx, x, fy - 1, 17 * z, 5.5 * z); ctx.fill();
-        ctx.fillStyle = 'rgba(15,22,39,0.22)'; ellipse(ctx, x, fy - 1, 10 * z, 3 * z); ctx.fill();   // darker contact under the feet
+        this.softShadow(ctx, x, fy - 1, 22 * z, 8 * z, 0.38);
+        this.softShadow(ctx, x, fy - 1, 11 * z, 3.6 * z, 0.34);   // darker contact under the feet
       } else { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(ctx, x, y + r * 0.95, r, r * 0.32); ctx.fill(); }
       const bob = o.moving ? Math.abs(Math.sin(t * 9)) * -1.5 : 0;
       if (this.images.bearSheet && this.drawBear(ctx, x, y, r, o)) {
@@ -591,12 +591,27 @@ TCB.TITLE_TOSHI = { frameW: 512, frameH: 512, frames: 8, fps: 8 };
     },
 
     /* ---------------- TOSHI COIN ---------------- */
-    drawCoin(ctx, x, y, r, t = 0) {
+    /** Soft radial blob (cached tinted sprite): feathered ground shadows, glows and dust puffs. kind = shadow | glow | dust */
+    soft(ctx, kind, x, y, rx, ry, alpha) {
+      const K = this._soft || (this._soft = {});
+      let c = K[kind];
+      if (!c) {
+        const tint = { shadow: '8,16,46', glow: '255,214,110', dust: '232,222,200' }[kind] || '0,0,0';
+        c = K[kind] = document.createElement('canvas'); c.width = c.height = 64;
+        const q = c.getContext('2d'), g = q.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(' + tint + ',1)'); g.addColorStop(0.45, 'rgba(' + tint + ',0.55)'); g.addColorStop(1, 'rgba(' + tint + ',0)');
+        q.fillStyle = g; q.fillRect(0, 0, 64, 64);
+      }
+      const a = ctx.globalAlpha; ctx.globalAlpha = a * alpha; ctx.drawImage(c, x - rx, y - ry, rx * 2, ry * 2); ctx.globalAlpha = a;
+    },
+    softShadow(ctx, x, y, rx, ry, alpha) { this.soft(ctx, 'shadow', x, y, rx, ry, alpha); },
+
+    drawCoin(ctx, x, y, r, t = 0, noShadow) {
       const cimg = this.images.coin;
       if (cimg) {                                   // rendered coin, with the same gentle spin
         const sq = Math.abs(Math.cos(t * 2.2)) * 0.55 + 0.45, s = r * 2.5;
         ctx.save(); ctx.translate(x, y);
-        ctx.fillStyle = 'rgba(4,18,80,0.28)'; ellipse(ctx, 1, r * 1.05, r * 0.85 * sq, r * 0.28); ctx.fill();
+        if (!noShadow) this.softShadow(ctx, 1, r * 1.05, r * 1.25 * sq, r * 0.45, 0.5);
         ctx.scale(sq, 1); ctx.drawImage(cimg, -s / 2, -s / 2, s, s); ctx.restore();
         return;
       }

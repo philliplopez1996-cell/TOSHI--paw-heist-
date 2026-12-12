@@ -172,15 +172,20 @@
     playIntro() {
       if (this.state === 'diving') return;
       if (!TCB.Intro || !TCB.Intro.canDive()) { this.startLevel(0); return; }
-      const lv = TCB.LEVELS[0], noop = () => {};
-      const g = new TCB.Game(lv, this.save, { onHint: noop, onSmoke: noop, onCaught: noop, onWin: noop }, this.mode);
+      const g = (this.warmGame && this.warmGame.modeKey === this.mode) ? this.warmGame : this.makeIntroGame();   // usually built + painted while the home idled
+      this.warmGame = null; this.introGame = g;
       g.topPad = this.hudH || C.HUD_HEIGHT;
       this.endDaily(); this.levelIndex = 0; this.game = null;
       this.setState('diving');
       TCB.Intro.start(this, g);
     },
-    /** The dive is over (or was skipped): hand Toshi over, full normal control. */
-    finishDive() { this.startLevel(0); },
+    makeIntroGame() {
+      const noop = () => {};
+      return new TCB.Game(TCB.LEVELS[0], this.save, { onHint: noop, onSmoke: noop, onCaught: noop, onWin: noop }, this.mode);
+    },
+    /** The dive is over (or was skipped): hand Toshi over, full normal control. The very same level that was on screen
+        carries on (no rebuild = no hitch at the hand-over). */
+    finishDive() { const g = this.introGame; this.introGame = null; this.startLevel(0, g); },
 
     goHideout() { this.endDaily(); this.game = null; TCB.UI.clearHint(); this.setState('hideout'); TCB.UI.hideout(this.save); },
 
@@ -190,17 +195,19 @@
       this.setState('briefing'); TCB.UI.briefing(i, this.save); TCB.Sfx.play('brief');
     },
 
-    startLevel(i) {
+    startLevel(i, reuse) {
       TCB.UI.clearHint();                  // don't carry a tutorial banner over from the previous vault
       this.levelIndex = i;
       this.activeT = 0;
       this.runTicket = TCB.Online.startRun(TCB.LEVELS[i].id, this.mode);   // server-timed ticket for the Top 10 (if online)
-      this.game = new TCB.Game(TCB.LEVELS[i], this.save, {
+      const events = {
         onHint: text => TCB.UI.hint(text),
         onSmoke: () => { this.save.gadgets.smoke = Math.max(0, this.save.gadgets.smoke - 1); TCB.Save.write(); },
         onCaught: cause => this.onCaught(cause),
         onWin: r => this.onWin(r),
-      }, this.mode);
+      };
+      if (reuse && reuse.def === TCB.LEVELS[i] && reuse.time === 0) { reuse.events = events; this.game = reuse; }
+      else this.game = new TCB.Game(TCB.LEVELS[i], this.save, events, this.mode);
       TCB.UI.hide();
       this.setState('playing');
       TCB.UI.hud(this.game, this.save, i);

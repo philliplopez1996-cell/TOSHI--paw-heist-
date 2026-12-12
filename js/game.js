@@ -394,6 +394,10 @@
         const bx = t.x, by = t.y;
         this.moveToshi(mv.x * sp * dt, mv.y * sp * dt);
         t.walkPhase = ((t.walkPhase || 0) + Math.hypot(t.x - bx, t.y - by) / TCB.TOSHI_SHEET.stride) % 1;
+        t.dustD = (t.dustD || 0) + Math.hypot(t.x - bx, t.y - by);             // tiny soft dust puffs kicked up by the paws
+        if (t.dustD > 11 && this.effects.length < 90 && this.tileAt(t.x, t.y) !== 'V') {
+          t.dustD = 0; this.effects.push({ type: 'dust', x: t.x + (Math.random() - 0.5) * 6, y: t.y + 9, vx: -mv.x * 9 + (Math.random() - 0.5) * 6, vy: -4 - Math.random() * 5, s: 2.5 + Math.random() * 2, t: 0, dur: 0.5 + Math.random() * 0.2 });
+        }
         t.moving = true;
         t.running = mv.mag > C.NOISE.runThreshold;
         if (Math.abs(mv.x) > 0.15) t.face = mv.x > 0 ? 1 : -1;
@@ -767,6 +771,8 @@
           if (!t.oneShot) { this.playToshi('coin'); if (Math.abs(c.x - t.x) > 3) t.face = c.x > t.x ? 1 : -1; }
           this.effects.push({ type: 'text', x: c.x, y: c.y - 8, text: '+1', color: '#ffcf3a', t: 0, dur: 0.8 });
           this.effects.push({ type: 'sparkle', x: c.x, y: c.y, t: 0, dur: 0.5 });
+          { const ps = []; for (let i = 0; i < 16; i++) ps.push({ a: Math.random() * Math.PI * 2, sp: 28 + Math.random() * 56, s: 1.3 + Math.random() * 2, tw: Math.random() * 6 });
+            this.effects.push({ type: 'burst', x: c.x, y: c.y, ps, t: 0, dur: 0.8 }); }
           TCB.Sfx.play('coin');
         }
       }
@@ -848,6 +854,22 @@
       return cv;
     }
 
+    /** Screen-sized picture (cached): gentle dark vignette + a faint warm rim light along the edges. */
+    vignette(vw, vh, dpr) {
+      const W = Math.ceil(vw * dpr), H = Math.ceil(vh * dpr), c = this._vig;
+      if (c && c.width === W && c.height === H) return c;
+      const cv = c || document.createElement('canvas'); cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const r = g.createRadialGradient(vw / 2, vh * 0.52, Math.min(vw, vh) * 0.42, vw / 2, vh * 0.52, Math.hypot(vw, vh) * 0.62);
+      r.addColorStop(0, 'rgba(6,12,40,0)'); r.addColorStop(1, 'rgba(6,12,40,0.42)'); g.fillStyle = r; g.fillRect(0, 0, vw, vh);
+      const rim = Math.max(14, Math.min(vw, vh) * 0.05);
+      for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [[0, 0, rim, 0, 0, 0, rim, vh], [vw, 0, vw - rim, 0, vw - rim, 0, rim, vh], [0, vh, 0, vh - rim, 0, vh - rim, vw, rim]]) {
+        const l = g.createLinearGradient(x0, y0, x1, y1); l.addColorStop(0, 'rgba(255,190,110,0.12)'); l.addColorStop(1, 'rgba(255,190,110,0)');
+        g.fillStyle = l; g.fillRect(rx, ry, rw, rh);
+      }
+      this._vig = cv; return cv;
+    }
+
     draw(ctx, vw, vh, dt) {
       const mapW = this.w * T, mapH = this.h * T;
       const top = this.topPad || C.HUD_HEIGHT, availH = vh - top;   // topPad = real HUD height (incl. iPhone notch)
@@ -899,7 +921,18 @@
         else Art.drawVase(ctx, s.x, s.y - 3, T * 0.8, !s.full);
       }
       // coins
-      for (const c of this.coins) if (!c.taken) Art.drawCoin(ctx, c.x, c.y + Math.sin(a * 3 + c.phase) * 2, 8, a + c.phase);
+      for (const c of this.coins) if (!c.taken) {
+        const bob = Math.sin(a * 3 + c.phase), lift = (bob + 1) * 0.5;       // 0..1: how high the coin floats
+        Art.softShadow(ctx, c.x + 1, c.y + 9, 9.5 - lift * 1.8, 3.2 - lift * 0.6, 0.5 - lift * 0.14);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; Art.soft(ctx, 'glow', c.x, c.y + bob * 2, 15, 15, 0.2 + 0.1 * Math.sin(a * 2.2 + c.phase)); ctx.restore();
+        Art.drawCoin(ctx, c.x, c.y + bob * 2.4 - 1.5, 8, a + c.phase, true);
+        const g = (a * 0.42 + c.phase * 0.37) % 1;                           // shimmer: a glint sweeps across every couple of seconds
+        if (g < 0.16) {
+          const k = Math.sin(g / 0.16 * Math.PI), gx = c.x + 3.5, gy = c.y - 5 + bob * 2, r1 = 7 * k, r2 = 2.2 * k;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,252,225,' + (0.85 * k) + ')';
+          ctx.beginPath(); ctx.moveTo(gx, gy - r1); ctx.lineTo(gx + r2, gy - r2); ctx.lineTo(gx + r1, gy); ctx.lineTo(gx + r2, gy + r2); ctx.lineTo(gx, gy + r1); ctx.lineTo(gx - r2, gy + r2); ctx.lineTo(gx - r1, gy); ctx.lineTo(gx - r2, gy - r2); ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+      }
       // hide-spot hint
       if (this.canHide && !t.hidden) {
         ctx.strokeStyle = `rgba(255,207,58,${0.5 + 0.4 * Math.sin(a * 6)})`; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
@@ -926,6 +959,7 @@
       else if (this.canHide && !t.hidden) this.bubble(ctx, t.x, t.y - 26, tm ? 'HIDE' : 'SPACE: HIDE');
       this.drawEffects(ctx);
       ctx.restore();
+      ctx.drawImage(this.vignette(vw, vh, dpr), 0, 0, vw, vh);       // soft edge shading with a warm rim, so the level feels framed
 
       if (this.alarmT > 0) {                       // Pro alarm: pulsing red edges
         const k2 = 0.18 + 0.14 * Math.sin(this.anim * 8);
@@ -1006,7 +1040,7 @@
     drawCones(ctx) {
       for (const d of this.dogs) {
         if (d.stun > 0 || d.distracted) continue;          // licking honey / chased by bees: not looking
-        const N = 40, pts = [];
+        const N = 48, pts = [];
         for (let i = 0; i <= N; i++) {
           const ang = d.angle - d.fov / 2 + d.fov * i / N;
           const r = this.castRay(d.x, d.y, ang, d.range);
@@ -1017,14 +1051,31 @@
         if (!won && (d.state === 'investigate' || d.state === 'search')) col = '251,131,8';   // curious: orange #FB8308
         if (!won && d.suspicion > 0) col = '255,45,69';            // seeing you: red #FF2D45
         const lx = d.lens ? d.lens[0] : d.x, ly = d.lens ? d.lens[1] : d.y;     // beam comes out of the flashlight
+        // feathered beam: four nested slices (wide and faint -> narrow and bright) so the sides melt away,
+        // and the light fades out toward the far end instead of ending in a hard edge
         const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, d.range);
-        g.addColorStop(0, `rgba(${col},${0.66 + d.suspicion * 0.2})`);
-        g.addColorStop(1, `rgba(${col},0.46)`);
+        const hot = Math.min(1, 0.95 + d.suspicion * 0.05);
+        g.addColorStop(0, 'rgba(' + col + ',' + hot + ')'); g.addColorStop(0.6, 'rgba(' + col + ',0.72)'); g.addColorStop(1, 'rgba(' + col + ',0.34)');
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.moveTo(lx, ly);
-        for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-        ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(15,22,39,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+        const SL = [[1, 0.30], [0.8, 0.26], [0.58, 0.26], [0.34, 0.24 + d.suspicion * 0.08]];
+        for (const [f, al] of SL) {
+          const i0 = Math.ceil(N * (1 - f) / 2), i1 = Math.floor(N * (1 + f) / 2);
+          ctx.globalAlpha = al; ctx.beginPath(); ctx.moveTo(lx, ly);
+          for (let i = i0; i <= i1; i++) ctx.lineTo(pts[i * 2], pts[i * 2 + 1]);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        Art.soft(ctx, 'glow', lx, ly, 15, 15, 0.5);                 // warm bloom on the lens
+        const tt = this.anim, hs = n => { const x = Math.sin(n * 12.9898 + (d.seed || 0) * 78.233) * 43758.5453; return x - Math.floor(x); };
+        for (let j = 0; j < 11; j++) {                              // dust motes drifting down the beam
+          const u = 0.06 + 0.88 * hs(j * 3.1) + Math.sin(tt * 0.5 + j) * 0.025, idx = clamp(Math.round(u * N), 0, N);
+          const fr = (hs(j * 5.3) + tt * (0.035 + 0.05 * hs(j * 7.7))) % 1, tw = 0.5 + 0.5 * Math.sin(tt * 2.2 + j * 1.9);
+          const x = lx + (pts[idx * 2] - lx) * fr + Math.sin(tt * 0.8 + j) * 1.8, y = ly + (pts[idx * 2 + 1] - ly) * fr + Math.cos(tt * 0.7 + j * 1.3) * 1.8;
+          Art.soft(ctx, 'glow', x, y, 3.4, 3.4, Math.sin(fr * Math.PI) * (0.3 + 0.5 * tw));
+          ctx.fillStyle = 'rgba(255,255,235,' + (Math.sin(fr * Math.PI) * (0.25 + 0.5 * tw)) + ')'; ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+        }
+        ctx.restore();
         // close-sense zone: checkDetection also spots Toshi this close from any angle (even behind the dog), so draw it
         // Drawn on the floor around the guard's feet (both characters' feet sit 9 units below their centres, so the
         // ring still shows exactly how close Toshi's feet may get) — centred on the body it looked like a bubble.
@@ -1091,7 +1142,7 @@
           const tx = Math.floor(t.x / T), ty = Math.floor(t.y / T);
           Art.tile(ctx, 'floor', tx * T, ty * T, T, { tx, ty });
         }
-        ctx.fillStyle = 'rgba(15,22,39,0.3)'; Art.ellipse(ctx, t.x, feetY - 1, 11, 4); ctx.fill();
+        Art.softShadow(ctx, t.x, feetY - 1, 15, 5.5, 0.42); Art.softShadow(ctx, t.x, feetY - 1, 8, 2.8, 0.34);
         const mirror = t.face < 0 && (anim === 'knock' || anim === 'coin');   // these frames swipe to the right
         if (mirror) { ctx.save(); ctx.translate(t.x * 2, 0); ctx.scale(-1, 1); }
         Art.drawToshiFrame(ctx, anim, frame, t.x, feetY, S);
@@ -1179,6 +1230,17 @@
             const a = e.t * (4 + i * 0.6) + i, rr = 10 + 8 * Math.sin(e.t * 2 + i);
             ctx.globalAlpha = 1 - p * p; this.drawBee(ctx, e.x + Math.cos(a) * rr, e.y - 10 + Math.sin(a) * rr * 0.6, 3.4); ctx.globalAlpha = 1;
           }
+        } else if (e.type === 'dust') {
+          Art.soft(ctx, 'dust', e.x + e.vx * e.t, e.y + e.vy * e.t, e.s * (1 + p * 1.8), e.s * (0.8 + p * 1.2), 0.34 * (1 - p) * (1 - p));
+        } else if (e.type === 'burst') {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          Art.soft(ctx, 'glow', e.x, e.y, 16 * (0.5 + p), 16 * (0.5 + p), 0.6 * (1 - p));
+          for (const q of e.ps) {
+            const x = e.x + Math.cos(q.a) * q.sp * e.t * (1 - p * 0.4), y = e.y + Math.sin(q.a) * q.sp * e.t * (1 - p * 0.4) + 70 * e.t * e.t, tw = 0.6 + 0.4 * Math.sin(e.t * 30 + q.tw);
+            Art.soft(ctx, 'glow', x, y, q.s * 2.4, q.s * 2.4, (1 - p) * tw);
+            ctx.fillStyle = 'rgba(255,250,220,' + ((1 - p) * tw) + ')'; ctx.fillRect(x - q.s * 0.4, y - q.s * 0.4, q.s * 0.8, q.s * 0.8);
+          }
+          ctx.restore();
         } else if (e.type === 'sparkle') {
           ctx.strokeStyle = `rgba(255,230,120,${1 - p})`; ctx.lineWidth = 2;
           for (let i = 0; i < 6; i++) {
