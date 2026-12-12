@@ -520,3 +520,39 @@ body.pro #joy::before {   /* Pro: inside this ring = sneaking (silent) */
   color: var(--ink); font: 900 11px var(--font); letter-spacing: 1px; }
 .soon-card { justify-content: center; text-align: center; border-style: dashed; }
 .soon-card .card-body { align-items: center; }
+
+/* ---------------- sky home (scout bee intro) ---------------- */
+@font-face { font-family: 'Lilita One'; src: url('../assets/fonts/LilitaOne-Regular.ttf') format('truetype'); font-display: swap; }
+.screen.sky { padding: 0; background: transparent; justify-content: flex-start; overflow: hidden; }
+.sky-home {
+  --ph: clamp(50px, min(11.2vh, 21vw), 88px);
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: clamp(8px, 2.2vh, 20px); padding: calc(clamp(44px, 8vh, 80px) + var(--safe-top)) 12px 0; box-sizing: border-box; pointer-events: none;
+  font-family: 'Lilita One', 'Fredoka', 'Inter Tight', Impact, sans-serif;
+}
+.sky-home > * { pointer-events: auto; }
+.sky-home .sh-logo { height: clamp(96px, 26vh, 190px); width: auto; max-width: 90vw; filter: drop-shadow(0 6px 10px rgba(10,30,80,.45)); pointer-events: none; animation: shFloat 5s ease-in-out infinite; }
+.sky-home .sh-planks { display: flex; flex-direction: column; align-items: center; gap: clamp(2px, 0.8vh, 8px); margin-top: clamp(10px, 4.5vh, 40px); }
+.sky-home .plank {
+  position: relative; width: calc(var(--ph) * 3.4); max-width: 86vw; height: var(--ph); border: 0; padding: 0 0 4px; margin: 0; cursor: pointer;
+  background: url('../assets/ui/intro/plank.webp') center / 100% 100% no-repeat; color: #fff6dc; font-family: inherit; font-size: calc(var(--ph) * 0.4); letter-spacing: 1.5px;
+  -webkit-text-stroke: calc(var(--ph) * 0.075) #3a1d08; paint-order: stroke fill; text-shadow: 0 3px 0 rgba(30,12,2,.5); text-transform: uppercase;
+  filter: drop-shadow(0 6px 5px rgba(10,30,60,.45)); touch-action: manipulation; transition: transform .08s, filter .15s;
+  -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; white-space: nowrap;
+}
+.sky-home .plank:nth-child(odd) { transform: rotate(-0.6deg); } .sky-home .plank:nth-child(even) { transform: rotate(0.6deg) translateX(3px); }
+.sky-home .plank:hover { filter: drop-shadow(0 6px 5px rgba(10,30,60,.45)) brightness(1.1); }
+.sky-home .plank:active, .sky-home .plank.pressed { transform: translateY(4px) scale(.97); filter: drop-shadow(0 3px 3px rgba(10,30,60,.45)) brightness(1.35); }
+.sky-home .plank:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 12px; }
+.sky-home .plank.play::before { content: ""; position: absolute; inset: -12% -6%; z-index: -1; border-radius: 40%; background: radial-gradient(closest-side, rgba(255,190,70,.55), rgba(255,190,70,0)); animation: shPulse 1.6s ease-in-out infinite; }
+.sky-home .plank .jar { position: absolute; right: 7%; bottom: 62%; width: 24%; pointer-events: none; -webkit-text-stroke: 0; filter: drop-shadow(0 6px 4px rgba(0,0,0,.4)); }
+.sky-home .plank .hive { position: absolute; left: -16%; bottom: -4%; width: 30%; pointer-events: none; filter: drop-shadow(0 6px 4px rgba(0,0,0,.4)); }
+.sky-home .sh-badge { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + var(--safe-bottom)); width: 62px; height: 62px; border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,.35); background-repeat: no-repeat; border-radius: 50%; }
+.sky-home .toshi-toast { position: fixed; left: auto; right: 12px; top: auto; bottom: calc(86px + var(--safe-bottom)); transform: none; font-family: var(--font); }
+@keyframes shFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes shPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sky-home .sh-logo, .sky-home .plank.play::before { animation: none; } }
+@media (max-height: 520px) { .sky-home { --ph: clamp(36px, 15vh, 56px); padding-top: calc(10px + var(--safe-top)); flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; gap: 4vw; }
+  .sky-home .sh-logo { height: 38vh; } .sky-home .sh-planks { margin-top: 0; } }
+
+.screen.diving, .screen.diving * { pointer-events: none !important; }

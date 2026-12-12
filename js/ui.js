@@ -145,6 +145,7 @@ TCB.UI = {
 
   title() {
     const P = TCB.ASSET_PATHS, img = TCB.Art.images;
+    if (TCB.Intro && TCB.Intro.enabled) { this.skyTitle(); return; }          // the sky home with the scout bee
     if (img.titleScreen) {                       // the provided title art, with tappable buttons on top
       const IW = img.titleScreen.naturalWidth, IH = img.titleScreen.naturalHeight;
       const H = this.TITLE_HOTSPOTS, pos = k => `left:${H[k].left}%;top:${H[k].top}%;width:${H[k].width}%;height:${H[k].height}%`;
@@ -208,6 +209,32 @@ TCB.UI = {
       if (!armed) { e.preventDefault(); armed = true; toast.classList.remove('hidden'); clearTimeout(timer); timer = setTimeout(disarm, 5000); }
       else { clearTimeout(timer); disarm(); }
     });
+  },
+
+  /** Home screen: the menu hangs in the sky (clouds, mountains, flowers, bees are painted by TCB.Intro behind it). */
+  skyTitle() {
+    const P = TCB.ASSET_PATHS, img = TCB.Art.images, v = TCB.v;
+    let badge = '';
+    if (img.titleScreen) {                         // Toshi's round portrait, cropped from the title art (tap twice to visit toshithecat.com)
+      const IW = img.titleScreen.naturalWidth, IH = img.titleScreen.naturalHeight, [rx, ry, rw, rh] = this.TITLE_REGIONS.toshi;
+      badge = `<a class="toshi-link sh-badge" href="${this.TOSHI_SITE}" target="_blank" rel="noopener" aria-label="Toshi — visit toshithecat.com" style="background-image:url('${v(P.titleScreen)}');background-size:${IW / rw * 100}% auto;background-position:${rx / (IW - rw) * 100}% ${ry / (IH - rh) * 100}%"></a>
+        <div class="toshi-toast hidden" role="status">Leaving the game for toshithecat.com. Tap again to go.</div>`;
+    }
+    this.show(`
+      <div class="sky-home">
+        <img class="sh-logo" data-spark src="${v('assets/ui/intro/logo.png')}" alt="Toshi: Paw Heist — Top secret, Base chain">
+        <div class="sh-planks">
+          <button class="plank play" data-act="play" data-spark>Play<img class="jar" src="${v('assets/props/jar.webp')}" alt=""></button>
+          <button class="plank" data-act="hideout" data-spark>Hideout<img class="hive" src="${v('assets/props/hive.webp')}" alt=""></button>
+          <button class="plank" data-act="howto" data-spark>How to play</button>
+          <button class="plank sound" data-act="sound" data-spark>${this.soundLabel()}</button>
+        </div>
+        ${badge}
+      </div>
+      ${this.titleMenu()}
+      ${this.openseaButton()}`, 'title-full sky');
+    this.bindToshiLink();
+    this.bindLeaveLink(this.screen.querySelector('.opensea-pill'), this.screen.querySelector('.opensea-toast'));
   },
 
   /** First tap on Toshi warns, second tap (within 5 s) follows the link in a new tab. */

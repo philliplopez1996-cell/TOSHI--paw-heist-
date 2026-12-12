@@ -87,10 +87,11 @@
         if (this.game) this.game.draw(this.ctx, this.vw, this.vh, this.state === 'playing' ? dt : 0);
         else this.drawBackdrop(t, dt);      // game ended this frame (e.g. game over)
       } else {
-        this.drawBackdrop(t, dt);
+        if (this.state !== 'diving' && !(TCB.Intro && TCB.Intro.covers())) this.drawBackdrop(t, dt);   // (the sky home / dive paints its own picture)
         TCB.Music.setIntensity(0);                            // menus: mellow version
         this.dangerHold = 0;
       }
+      if (TCB.Intro) TCB.Intro.frame(t, dt, this);
       TCB.UI.animate(t);
       TCB.Input.endFrame();
       requestAnimationFrame(n => this.loop(n));
@@ -166,6 +167,20 @@
       document.body.classList.toggle('in-level', inLevel);
       document.body.classList.toggle('pro', this.mode === 'pro');
     },
+
+    /** Play on the home screen: scatter the menu into sparks and let the scout bee dive into Level 1. */
+    playIntro() {
+      if (this.state === 'diving') return;
+      if (!TCB.Intro || !TCB.Intro.canDive()) { this.startLevel(0); return; }
+      const lv = TCB.LEVELS[0], noop = () => {};
+      const g = new TCB.Game(lv, this.save, { onHint: noop, onSmoke: noop, onCaught: noop, onWin: noop }, this.mode);
+      g.topPad = this.hudH || C.HUD_HEIGHT;
+      this.endDaily(); this.levelIndex = 0; this.game = null;
+      this.setState('diving');
+      TCB.Intro.start(this, g);
+    },
+    /** The dive is over (or was skipped): hand Toshi over, full normal control. */
+    finishDive() { this.startLevel(0); },
 
     goHideout() { this.endDaily(); this.game = null; TCB.UI.clearHint(); this.setState('hideout'); TCB.UI.hideout(this.save); },
 
@@ -275,7 +290,7 @@
     action(act, data = {}) {
       const s = this.save;
       switch (act) {
-        case 'play': this.goHideout(); break;
+        case 'play': this.playIntro(); break;
         case 'title': this.endDaily(); this.game = null; this.setState('title'); TCB.UI.title(); break;
         case 'menu': TCB.UI.toggleMenu(); break;
         case 'profile': TCB.UI.profile(s); break;
