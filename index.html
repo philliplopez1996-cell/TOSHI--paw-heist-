@@ -6,25 +6,33 @@
   <meta name="theme-color" content="#0052FE">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="description" content="Toshi: Paw Heist — a stealth puzzle game. Sneak past the guards and steal the Toshi treasury back.">
+  <meta name="description" content="Toshi: Paw Heist — 3D stealth puzzle game. Sneak past the guards and steal the Toshi treasury back.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Toshi: Paw Heist">
   <meta property="og:title" content="Toshi: Paw Heist">
-  <meta property="og:description" content="A stealth puzzle game. Sneak past the guards and steal the Toshi treasury back.">
+  <meta property="og:description" content="A 3D stealth puzzle game. Sneak past the guards and steal the Toshi treasury back.">
   <meta property="og:image" content="https://philliplopez1996-cell.github.io/TOSHI--paw-heist-/assets/ui/title-screen-rendered.webp">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Toshi: Paw Heist">
   <meta name="apple-mobile-web-app-title" content="Paw Heist">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230052FE'/></svg>">
   <title>Toshi: Paw Heist</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800;900&display=swap">
   <link id="main-css" rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="three-shared/toshi-three.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./three-shared/vendor/three.module.js",
+      "three/addons/": "./three-shared/vendor/addons/"
+    }
+  }
+  </script>
 </head>
-<body style="background:#0052FE">
-  <!-- Loading screen: plain HTML + inline styles so it shows instantly, before any script, style or picture arrives.
-       TCB_BOOT.set(fraction, label) moves the bar; TCB_BOOT.done() fades it out. -->
-  <div id="boot" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:50;background:radial-gradient(120% 80% at 50% 35%,#1f6bff 0%,#0052FE 45%,#003fd0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#fff;transition:opacity .35s ease">
+<body style="background:#081740">
+  <div id="boot" style="position:fixed;inset:0;z-index:50;background:radial-gradient(120% 80% at 50% 35%,#1f6bff 0%,#0052FE 45%,#003fd0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#fff;transition:opacity .35s ease">
     <svg id="boot-paw" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" style="margin-bottom:18px">
       <g fill="#FFC933" stroke="#0F1627" stroke-width="3">
         <ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="14" cy="27" rx="6" ry="8"/><ellipse cx="26" cy="17" rx="6" ry="8"/>
@@ -58,39 +66,6 @@
         setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
       }
     };
-    setTimeout(function () { var l = document.getElementById('boot-label'); if (l && document.getElementById('boot')) l.textContent = 'Slow connection… still loading'; }, 15000);
-  </script>
-  <canvas id="game"></canvas>
-
-  <!-- In-game HUD -->
-  <div id="hud" class="hidden">
-    <div class="hud-pill" id="hud-level"></div>
-    <div class="hud-pill" id="hud-lives"></div>
-    <div class="hud-pill" id="hud-coins"></div>
-    <div class="hud-pill" id="hud-time"></div>
-    <div class="hud-pill hidden" id="hud-smoke"></div>
-    <button class="hud-btn" id="btn-pause" aria-label="Pause">❚❚</button>
-  </div>
-  <!-- Pro mode indicators (second row, so the top bar fits on narrow phones) -->
-  <div id="hud2" class="hidden">
-    <div class="hud-pill hidden" id="hud-stance"></div>
-    <div class="hud-pill hidden alert" id="hud-alert"></div>
-  </div>
-  <div id="hint" class="hidden"></div>
-  <div id="flash" class="hidden"></div>
-
-  <!-- Mobile controls (joystick appears wherever you touch) -->
-  <div id="joy" class="hidden"><div id="joy-knob"></div></div>
-  <div id="actions">
-    <button id="btn-knock" class="act knock">KNOCK</button>
-    <button id="btn-hide" class="act hide">HIDE</button>
-  </div>
-
-  <!-- Menu screens are rendered here by js/ui.js -->
-  <div id="screen" class="screen"></div>
-
-  <!-- On-screen error box: if anything breaks on a device, show the message instead of failing silently -->
-  <script>
     (function () {
       var shown = 0;
       function report(msg) {
@@ -101,7 +76,7 @@
           box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fff;border:2px solid #ff4d5e;border-radius:10px;padding:8px 10px;font:12px/1.4 monospace;white-space:pre-wrap;max-height:40vh;overflow:auto';
           (document.body || document.documentElement).appendChild(box);
         }
-        box.textContent += (box.textContent ? '\n' : 'Game error (please screenshot this):\n') + msg;
+        box.textContent += (box.textContent ? '\n' : 'Game error:\n') + msg;
       }
       window.addEventListener('error', function (e) { report((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
       window.addEventListener('unhandledrejection', function (e) { report('promise: ' + (e.reason && e.reason.message || e.reason)); });
@@ -109,40 +84,38 @@
     })();
   </script>
 
-  <!-- Loader: always plays the newest version.
-       It asks version.json (never cached) which version is live, then loads every script, the stylesheet and the
-       pictures with ?v=<version> on the end. A new version = new addresses, so phones can't keep using old copies.
-       Bump version.json on every release (tools/stamp-version.sh does it).
-       Load order matters: config → art → systems → content → game → ui → main -->
-  <script>
-    (function () {
-      var FILES = ['config', 'assets', 'save', 'input', 'audio', 'levels', 'anticheat', 'online', 'daily', 'game', 'intro', 'ui', 'main'];
-      var started = false;
-      function boot(v) {
-        if (started) return; started = true;
-        window.TCB_VERSION = v;
-        var css = document.getElementById('main-css'); if (css) css.href = 'css/style.css?v=' + encodeURIComponent(v);
-        // all scripts download at the same time, but async=false makes them run in this exact order
-        var loadedN = 0;
-        FILES.forEach(function (f) {
-          var s = document.createElement('script');
-          s.src = 'js/' + f + '.js?v=' + encodeURIComponent(v);
-          s.async = false;
-          s.onload = function () { loadedN++; if (window.TCB_BOOT) TCB_BOOT.set(loadedN / FILES.length * 0.15, 'Sneaking in…'); };
-          s.onerror = function () { (window.TCB_REPORT || function () {})('Could not load ' + s.src.split('/').pop()); };
-          document.body.appendChild(s);
-        });
-        setTimeout(function () { if (!window.App || !window.TCB || !TCB.Game) (window.TCB_REPORT || function () {})('Scripts did not load (App/TCB missing)'); }, 12000);
-      }
-      try {
-        var x = new XMLHttpRequest();
-        x.open('GET', 'version.json?t=' + Date.now(), true);
-        x.timeout = 4000;
-        x.onload = function () { var v = null; try { v = JSON.parse(x.responseText).v; } catch (e) {} boot(v ? String(v) : String(Date.now())); };
-        x.onerror = x.ontimeout = function () { boot(String(Date.now())); };   // offline / no file: just load fresh
-        x.send();
-      } catch (e) { boot(String(Date.now())); }
-    })();
-  </script>
+  <div id="viewport-rotator">
+    <canvas id="three-stage"></canvas>
+    <canvas id="game"></canvas>
+    <div id="alarm-vignette"></div>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-pill" id="hud-level"></div>
+      <div class="hud-pill" id="hud-lives"></div>
+      <div class="hud-pill" id="hud-coins"></div>
+      <div class="hud-pill" id="hud-time"></div>
+      <div class="hud-pill hidden" id="hud-smoke"></div>
+      <button class="hud-btn" id="btn-pause" aria-label="Pause">❚❚</button>
+    </div>
+    <div id="hud2" class="hidden">
+      <div class="hud-pill hidden" id="hud-stance"></div>
+      <div class="hud-pill hidden alert" id="hud-alert"></div>
+    </div>
+    <div id="hint" class="hidden"></div>
+    <div id="flash" class="hidden"></div>
+
+    <!-- Mobile controls -->
+    <div id="joy" class="hidden"><div id="joy-knob"></div></div>
+    <div id="actions">
+      <button id="btn-knock" class="act knock">KNOCK</button>
+      <button id="btn-hide" class="act hide">HIDE</button>
+    </div>
+
+    <!-- Menu screens rendered by js/ui.js -->
+    <div id="screen" class="screen"></div>
+  </div>
+
+  <script type="module" src="three-shared/toshi-three-boot.js"></script>
 </body>
 </html>

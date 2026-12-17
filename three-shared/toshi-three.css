@@ -1,5 +1,5 @@
 /* =========================================================================
-   TOSHI: PAW HEIST — Three.js 3D & 2D Shared Layout + Phone Landscape Self-Rotation
+   TOSHI: PAW HEIST — Full 3D Three.js Layout + Phone Landscape Self-Rotation
    ========================================================================= */
 html, body {
   width: 100%;
@@ -7,7 +7,7 @@ html, body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #091b48;
+  background: #081740;
 }
 
 #viewport-rotator {
@@ -53,50 +53,17 @@ body.three-active #game {
   opacity: 0;
 }
 
+/* Pro-mode pulsing red screen-edge alarm vignette / caught flash */
+#alarm-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(255, 40, 60, 0) 42%, rgba(255, 36, 58, 0.72) 100%);
+  transition: opacity 0.08s linear;
+}
+
 #hud, #hud2, #hint, #flash, #joy, #actions, #screen {
   position: absolute;
-}
-
-/* Unobtrusive Three.js engine badge + quick mode switcher (bottom-left) */
-#three-badge {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: rgba(9, 18, 46, 0.78);
-  border: 1.5px solid rgba(169, 223, 255, 0.45);
-  color: #e6f4ff;
-  font: 800 11px/1 "Inter Tight", -apple-system, BlinkMacSystemFont, sans-serif;
-  letter-spacing: 0.4px;
-  backdrop-filter: blur(6px);
-  user-select: none;
-}
-
-#three-badge .pill-tag {
-  color: #ffcf3a;
-  font-weight: 900;
-}
-
-#three-badge a {
-  color: #a9dfff;
-  text-decoration: none;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-#three-badge a:hover {
-  background: rgba(255, 207, 58, 0.22);
-  color: #fff;
-}
-
-#three-badge a.active {
-  background: #ffcf3a;
-  color: #0b142c;
 }

@@ -1,10 +1,9 @@
 /* =========================================================================
-   TOSHI: PAW HEIST — Shared Three.js Boot (3D Perspective & 2D Orthographic)
-   Loads the untouched core game scripts from ../js/ and mounts Three.js.
+   TOSHI: PAW HEIST — Full 3D Three.js Boot (Root Game Entry)
+   Loads core game scripts from js/ and mounts the Three.js 3D renderer.
    ========================================================================= */
 import { ToshiThreeRenderer } from './toshi-three-renderer.js';
 
-const MODE = window.TOSHI_THREE_MODE === '2d' ? '2d' : '3d';
 const FILES = [
   'config', 'assets', 'save', 'input', 'audio', 'levels',
   'anticheat', 'online', 'daily', 'game', 'ui', 'main'
@@ -29,28 +28,8 @@ function getStageSize() {
     : { w: window.innerWidth, h: window.innerHeight, portrait: false };
 }
 
-function patchAssetPaths() {
-  if (!window.TCB) return;
-  if (TCB.ASSET_PATHS) {
-    for (const k of Object.keys(TCB.ASSET_PATHS)) {
-      const v = TCB.ASSET_PATHS[k];
-      if (typeof v === 'string' && v && !v.startsWith('../') && !v.startsWith('http')) {
-        TCB.ASSET_PATHS[k] = '../' + v;
-      }
-    }
-  }
-  if (TCB.LEVEL_BG) {
-    for (const k of Object.keys(TCB.LEVEL_BG)) {
-      const entry = TCB.LEVEL_BG[k];
-      if (entry && typeof entry.src === 'string' && !entry.src.startsWith('../')) {
-        entry.src = '../' + entry.src;
-      }
-    }
-  }
-}
-
-// Phone self-rotation: remap pointer coordinates into the rotated landscape stage, so the
-// floating joystick appears under the finger and drags the right way.
+// Phone self-rotation: remap pointer coordinates into the rotated landscape stage
+// so the floating joystick appears under the thumb and drags in the exact visual direction.
 ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(type => {
   window.addEventListener(type, e => {
     if (!document.body.classList.contains('portrait-rotated')) return;
@@ -64,13 +43,12 @@ function patchAssetPaths() {
 
 async function boot() {
   const threeCanvas = document.getElementById('three-stage');
-  const renderer = new ToshiThreeRenderer(threeCanvas, MODE);
+  const renderer = new ToshiThreeRenderer(threeCanvas);
   window.ToshiThree = renderer;
 
-  // Load version string for cache-busting (same as root index.html)
   let v = String(Date.now());
   try {
-    const res = await fetch('../version.json?t=' + Date.now());
+    const res = await fetch('version.json?t=' + Date.now());
     if (res.ok) {
       const j = await res.json();
       if (j && j.v) v = String(j.v);
@@ -78,25 +56,19 @@ async function boot() {
   } catch (_) {}
   window.TCB_VERSION = v;
 
-  // Load scripts sequentially so we can hook right after assets.js and game.js
   for (let i = 0; i < FILES.length; i++) {
     const f = FILES[i];
-    await loadScript('../js/' + f + '.js?v=' + encodeURIComponent(v));
+    await loadScript('js/' + f + '.js?v=' + encodeURIComponent(v));
     if (window.TCB_BOOT) {
-      TCB_BOOT.set(((i + 1) / FILES.length) * 0.25, MODE === '3d' ? 'Warming up 3D vault…' : 'Warming up 2D Ortho vault…');
-    }
-    if (f === 'assets') {
-      patchAssetPaths();
+      TCB_BOOT.set(((i + 1) / FILES.length) * 0.25, 'Warming up 3D vault…');
     }
     if (f === 'game' && TCB.Game) {
-      // Replace Canvas 2D world rendering with 100% Three.js rendering!
       TCB.Game.prototype.draw = function (_ctx, vw, vh, dt) {
         renderer.render(this, vw, vh, dt);
       };
     }
   }
 
-  // Patch App resize & setState for portrait self-rotation and Three.js visibility
   if (window.App) {
     App.resize = function () {
       const sz = getStageSize();
@@ -117,15 +89,18 @@ async function boot() {
       origSetState(s);
       const showThree = ['playing', 'paused', 'busted', 'results'].includes(s);
       document.body.classList.toggle('three-active', showThree);
+      if (!showThree) {
+        const av = document.getElementById('alarm-vignette');
+        if (av) av.style.opacity = '0';
+      }
     };
 
-    // Optional ?level=0..4 (or level id) auto-launch once Art finishes loading
     const params = new URLSearchParams(window.location.search);
     const lvlParam = params.get('level');
     if (lvlParam !== null) {
-      const waitForArt = setInterval(() => {
+      const waitForReady = setInterval(() => {
         if (!document.getElementById('boot') && TCB.Art && TCB.Art.images && TCB.Art.images.floorA && TCB.Art.images.toshiSheet && TCB.Art.images.bearSheet) {
-          clearInterval(waitForArt);
+          clearInterval(waitForReady);
           let idx = parseInt(lvlParam, 10);
           if (Number.isNaN(idx)) {
             idx = TCB.LEVELS.findIndex(l => l.id === lvlParam);

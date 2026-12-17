@@ -440,7 +440,29 @@
 
     moveToshi(dx, dy) {
       const t = this.toshi, steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 5));
-      for (let i = 0; i < steps; i++) { t.x += dx / steps; t.y += dy / steps; this.collide(); }
+      const sx = dx / steps, sy = dy / steps;
+      const open = (tx, ty) => !SOLID.includes(this.tile(tx, ty));
+      for (let i = 0; i < steps; i++) {
+        const px = t.x, py = t.y;
+        t.x += sx; t.y += sy;
+        this.collide();
+        // Smooth corner-assist sliding: if blocked moving into a doorway edge, gently glide toward the open gap
+        if (Math.abs(sx) > 0.05 && Math.abs(sy) < Math.abs(sx) * 0.45 && Math.abs(t.x - px) < Math.abs(sx) * 0.35) {
+          const dir = Math.sign(sx), nextTx = Math.floor((t.x + dir * (t.r + 3)) / T), ty = Math.floor(t.y / T);
+          const off = (t.y % T) / T;
+          if (!open(nextTx, ty)) {
+            if (off < 0.45 && open(nextTx, ty - 1) && open(Math.floor(t.x / T), ty - 1)) { t.y -= Math.abs(sx) * 0.9; this.collide(); }
+            else if (off > 0.55 && open(nextTx, ty + 1) && open(Math.floor(t.x / T), ty + 1)) { t.y += Math.abs(sx) * 0.9; this.collide(); }
+          }
+        } else if (Math.abs(sy) > 0.05 && Math.abs(sx) < Math.abs(sy) * 0.45 && Math.abs(t.y - py) < Math.abs(sy) * 0.35) {
+          const dir = Math.sign(sy), nextTy = Math.floor((t.y + dir * (t.r + 3)) / T), tx = Math.floor(t.x / T);
+          const off = (t.x % T) / T;
+          if (!open(tx, nextTy)) {
+            if (off < 0.45 && open(tx - 1, nextTy) && open(tx - 1, Math.floor(t.y / T))) { t.x -= Math.abs(sy) * 0.9; this.collide(); }
+            else if (off > 0.55 && open(tx + 1, nextTy) && open(tx + 1, Math.floor(t.y / T))) { t.x += Math.abs(sy) * 0.9; this.collide(); }
+          }
+        }
+      }
     }
 
     /** Push Toshi's circle out of solid tiles (slides along walls & round corners). */
