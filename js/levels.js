@@ -88,7 +88,7 @@ TCB.LEVELS = [
       { at: [3, 2], r: 1.6, text: 'Grab every Toshi coin — they count toward your paw rating.' },
       { at: [9, 5], r: 1.6, text: 'Guard dog ahead! Stay out of the yellow vision cone.' },
       { at: [14, 4], r: 1.3, text: 'Stand in a box and tap HIDE (Space) to vanish. Move to pop out.' },
-      { at: [17, 8], r: 2.5, text: 'The green hatch is the EXIT. Escape!' },
+      { at: [17, 8], r: 2.5, text: 'Stand on the green VAULT to crack it, then escape back to START!' },
     ],
   },
 
@@ -131,7 +131,7 @@ TCB.LEVELS = [
       { kind: 'bush',      at: [14, 11], ox: -0.04, oy: 0.04, rot: 131 },
     ],
     hints: [
-      { at: [4, 3], r: 1.4, text: 'Shelf! Tap KNOCK (E) to push the milk bottle off. Nearby dogs will go sniff it out.' },
+      { at: [4, 3], r: 1.4, text: 'Shelf! Tap KNOCK (E) to push the honey jar off. Nearby dogs will go sniff it out.' },
       { at: [2, 7], r: 1.3, text: 'That grate is a vent. SQUEEZE through — dogs can\'t follow or see you inside.' },
       { at: [12, 9], r: 1.5, text: 'Another vent… where does this one lead?' },
     ],

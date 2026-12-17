@@ -207,7 +207,7 @@
       this.toshi = {
         x: ctr(this.start.x), y: ctr(this.start.y), r: C.TOSHI.radius,
         face: 1, moving: false, hidden: false, inVent: false, grace: 0,
-        dir: 'down', oneShot: null, oneShotT: 0, hideT: 0, mag: 0,   // sprite animation state
+        dir: 'down', oneShot: null, oneShotT: 0, hideT: 0, mag: 0, facingAngle: 0,
       };
       this.dogs = [...(level.dogs || []), ...(extra.dogs || [])].map(d => new Dog(d, this.mode));
       this.lasers = (level.lasers || []).map(l => ({
@@ -245,6 +245,10 @@
       this.frameNo = 0; this.spotFrame = -1; this.spotSoft = false;
       this.exits = [];
       for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.grid[y][x] === 'E') this.exits.push({ x, y });
+      this.vaultTime = 1.85;
+      this.vaultProgress = 0;
+      this.vaultLooted = false;
+      this.vaultBurst = false;
       this.collected = 0;
       this.spotted = false;
       this.state = 'play';            // play | caught | won
@@ -342,7 +346,7 @@
       if (this.state !== 'play') return;
       this.checkPickups();
       this.checkHints();
-      this.checkExit();
+      this.checkExit(dt);
     }
 
     updateToshi(dt, input) {
@@ -672,6 +676,7 @@
 
     knock(shelf) {
       shelf.full = false;
+      shelf.knockedAt = this.anim;
       this.playToshi('knock');
       if (Math.abs(shelf.x - this.toshi.x) > 4) this.toshi.face = shelf.x > this.toshi.x ? 1 : -1;
       const radius = (C.DISTRACT.radius + this.distractLvl * C.DISTRACT.radiusPerUpgrade) * T;
@@ -807,15 +812,31 @@
       }
     }
 
-    checkExit() {
+    checkExit(dt) {
       const t = this.toshi;
-      if (this.tileAt(t.x, t.y) !== 'E') return;
+      const step = dt || 0.016;
+      if (!this.vaultLooted) {
+        if (this.tileAt(t.x, t.y) === 'E') {
+          this.vaultProgress = Math.min(this.vaultTime, this.vaultProgress + step);
+          if (this.vaultProgress >= this.vaultTime) {
+            this.vaultLooted = true;
+            this.vaultBurst = true;
+            this.effects.push({ type: 'text', x: t.x, y: t.y - 26, text: 'VAULT LOOTED!', color: '#ffcf3a', t: 0, dur: 1.5, big: true });
+            this.effects.push({ type: 'ring', x: t.x, y: t.y, r: T * 2.5, color: '24,201,122', t: 0, dur: 0.7 });
+            TCB.Sfx.play('coin');
+            if (this.events && this.events.onHint) this.events.onHint('Vault looted! Escape back to the START pad!');
+          }
+        } else if (this.vaultProgress > 0) {
+          this.vaultProgress = Math.max(0, this.vaultProgress - step * 0.65);
+        }
+        return;
+      }
+      // Vault looted: escape back to the starting tile!
+      const sx = ctr(this.start.x), sy = ctr(this.start.y);
+      if (Math.hypot(t.x - sx, t.y - sy) > T * 0.72) return;
       this.state = 'won'; this.stateTimer = 0.9;
-      // "spotted" = a guard/camera alert fired at some point *before* the exit. An alert that first crosses the line on the same
-      // frame Toshi steps on the exit doesn't count: he's already gone. Smoke-bomb use and earlier alerts still count.
       const spotted = this.spotted && !(this.spotSoft && this.spotFrame === this.frameNo);
       this.result = { coins: this.collected, totalCoins: this.coins.length, time: this.clock, spotted, par: this.par, mode: this.modeKey };
-      // freeze the scene calm so "ESCAPED!" reads cleanly: no alert icons, meters, red cones or alarm tint, no leftover alert popups
       this.alarmT = 0;
       for (const d of this.dogs) { d.suspicion = 0; d.seeing = false; d.lastSeen = null; }
       for (const c of this.cameras) { c.suspicion = 0; c.seeing = false; }

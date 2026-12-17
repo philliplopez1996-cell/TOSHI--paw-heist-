@@ -1,5 +1,5 @@
 /* =========================================================================
-   TOSHI: PAW HEIST — Full 3D Three.js Layout + Phone Landscape Self-Rotation
+   TOSHI: PAW HEIST — Full 3D Three.js Layout, Phone Rotation & Home/Boot UI
    ========================================================================= */
 html, body {
   width: 100%;
@@ -39,9 +39,7 @@ body.portrait-rotated #viewport-rotator {
   transition: opacity 0.2s ease;
 }
 
-body.three-active #three-stage {
-  opacity: 1;
-}
+body.three-active #three-stage { opacity: 1; }
 
 #game {
   position: absolute;
@@ -49,9 +47,7 @@ body.three-active #three-stage {
   z-index: 2;
 }
 
-body.three-active #game {
-  opacity: 0;
-}
+body.three-active #game { opacity: 0; }
 
 /* Pro-mode pulsing red screen-edge alarm vignette / caught flash */
 #alarm-vignette {
@@ -64,6 +60,180 @@ body.three-active #game {
   transition: opacity 0.08s linear;
 }
 
-#hud, #hud2, #hint, #flash, #joy, #actions, #screen {
+#hud, #hud2, #hint, #flash, #joy, #actions, #screen { position: absolute; }
+
+/* ---- Responsive Loading Screen (#boot) — fits phone landscape & desktop cleanly ---- */
+#boot {
   position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: radial-gradient(115% 90% at 50% 35%, #1e6bff 0%, #0052FE 48%, #071e63 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.8vh, 14px);
+  padding: 16px;
+  box-sizing: border-box;
+  font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  color: #fff;
+  transition: opacity .35s ease;
 }
+#boot-paw {
+  width: clamp(38px, 10vh, 64px);
+  height: clamp(38px, 10vh, 64px);
+  animation: bootPaw 1s ease-in-out infinite;
+}
+#boot-title {
+  font-weight: 900;
+  font-size: clamp(30px, 9vh, 56px);
+  letter-spacing: 2px;
+  line-height: 1;
+  text-shadow: 0 4px 0 #0F1627;
+}
+#boot-sub {
+  font-weight: 800;
+  font-size: clamp(12px, 3.2vh, 20px);
+  letter-spacing: clamp(4px, 1.2vw, 9px);
+  color: #FFC933;
+  margin-bottom: clamp(6px, 2vh, 18px);
+}
+#boot-track {
+  width: min(65%, 280px);
+  height: clamp(12px, 2.8vh, 16px);
+  border-radius: 999px;
+  border: 3px solid #fff;
+  background: rgba(15, 22, 39, .38);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+#boot-bar {
+  height: 100%;
+  width: 6%;
+  border-radius: 999px;
+  background: linear-gradient(#FFD95C, #FFB800);
+  transition: width .25s ease;
+}
+#boot-label {
+  font-weight: 700;
+  font-size: clamp(12px, 2.8vh, 15px);
+  opacity: .92;
+}
+@keyframes bootPaw {
+  0%, 100% { transform: translateY(0) rotate(-8deg); }
+  50% { transform: translateY(-6px) rotate(8deg); }
+}
+
+/* ---- Responsive Home / Title Screen (.title-home) — zero clipping in landscape & desktop ---- */
+#screen.title-home {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 2.5vh, 28px) clamp(14px, 3vw, 36px);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.home-shell {
+  width: min(100%, 860px);
+  max-height: 100%;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  align-items: center;
+  gap: clamp(14px, 3vw, 38px);
+  padding: clamp(14px, 3vh, 28px) clamp(18px, 3.2vw, 34px);
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(10, 32, 96, 0.88) 0%, rgba(7, 19, 58, 0.92) 100%);
+  border: 2.5px solid rgba(169, 223, 255, 0.45);
+  box-shadow: 0 18px 48px rgba(3, 10, 32, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+}
+
+.home-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(6px, 1.8vh, 14px);
+}
+
+.home-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 2px solid #ff4d5e;
+  background: rgba(255, 45, 69, 0.16);
+  color: #ff9ca6;
+  font-weight: 900;
+  font-size: clamp(10px, 2.2vh, 13px);
+  letter-spacing: 1.5px;
+  transform: rotate(-2deg);
+}
+
+.home-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.home-logo {
+  max-width: min(100%, 340px);
+  max-height: clamp(110px, 44vh, 240px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px rgba(0, 10, 40, 0.55));
+}
+
+.home-sub {
+  font-weight: 800;
+  font-size: clamp(11px, 2.4vh, 14px);
+  letter-spacing: 1.2px;
+  color: #a9dfff;
+}
+
+.home-right {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(8px, 2vh, 14px);
+}
+
+.home-tag {
+  margin: 0;
+  color: #e6f3ff;
+  font-weight: 700;
+  font-size: clamp(12px, 2.8vh, 16px);
+  line-height: 1.35;
+  text-align: center;
+}
+.home-tag b { color: #ffcf3a; }
+
+.home-play {
+  width: 100%;
+  padding: clamp(10px, 2.5vh, 16px) 18px !important;
+  font-size: clamp(16px, 4vh, 22px) !important;
+  margin: 0 !important;
+}
+
+.home-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(8px, 1.5vw, 12px);
+}
+
+.home-btn-row .btn {
+  width: 100%;
+  margin: 0 !important;
+  padding: clamp(8px, 1.8vh, 12px) 10px !important;
+  font-size: clamp(12px, 2.6vh, 15px) !important;
+}
+
+/* Keep menu/OpenSea pills tucked cleanly in the top corners without colliding with .home-shell */
+#screen.title-home .menu-wrap { top: 10px; left: 10px; }
+#screen.title-home .opensea-wrap { top: 10px; right: 10px; }

@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#0052FE">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="description" content="Toshi: Paw Heist — 3D stealth puzzle game. Sneak past the guards and steal the Toshi treasury back.">
+  <meta name="description" content="Toshi: Paw Heist — 3D stealth puzzle game. Sneak past the bear guards, crack the vault, and escape back to start.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Toshi: Paw Heist">
   <meta property="og:title" content="Toshi: Paw Heist">
-  <meta property="og:description" content="A 3D stealth puzzle game. Sneak past the guards and steal the Toshi treasury back.">
+  <meta property="og:description" content="A 3D stealth puzzle game. Sneak past the bear guards, crack the vault, and escape back to start.">
   <meta property="og:image" content="https://philliplopez1996-cell.github.io/TOSHI--paw-heist-/assets/ui/title-screen-rendered.webp">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Toshi: Paw Heist">
@@ -32,25 +32,6 @@
   </script>
 </head>
 <body style="background:#081740">
-  <div id="boot" style="position:fixed;inset:0;z-index:50;background:radial-gradient(120% 80% at 50% 35%,#1f6bff 0%,#0052FE 45%,#003fd0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#fff;transition:opacity .35s ease">
-    <svg id="boot-paw" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" style="margin-bottom:18px">
-      <g fill="#FFC933" stroke="#0F1627" stroke-width="3">
-        <ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="14" cy="27" rx="6" ry="8"/><ellipse cx="26" cy="17" rx="6" ry="8"/>
-        <ellipse cx="38" cy="17" rx="6" ry="8"/><ellipse cx="50" cy="27" rx="6" ry="8"/>
-      </g>
-    </svg>
-    <div style="font-weight:900;font-size:56px;letter-spacing:2px;line-height:1;text-shadow:0 4px 0 #0F1627">TOSHI</div>
-    <div style="font-weight:800;font-size:20px;letter-spacing:9px;color:#FFC933;margin:10px 0 34px 9px">PAW HEIST</div>
-    <div style="width:min(70vw,280px);height:16px;border-radius:999px;border:3px solid #fff;background:rgba(15,22,39,.35);overflow:hidden;box-sizing:border-box">
-      <div id="boot-bar" style="height:100%;width:4%;border-radius:999px;background:linear-gradient(#FFD95C,#FFB800);transition:width .25s ease"></div>
-    </div>
-    <div id="boot-label" style="margin-top:14px;font-weight:700;font-size:15px;opacity:.9">Sneaking in…</div>
-    <style>
-      #boot-paw { animation: bootPaw 1s ease-in-out infinite; }
-      @keyframes bootPaw { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-8px) rotate(8deg); } }
-      @media (prefers-reduced-motion: reduce) { #boot-paw { animation: none; } }
-    </style>
-  </div>
   <script>
     window.TCB_BOOT = {
       shown: 0,
@@ -85,6 +66,19 @@
   </script>
 
   <div id="viewport-rotator">
+    <div id="boot">
+      <svg id="boot-paw" viewBox="0 0 64 64" aria-hidden="true">
+        <g fill="#FFC933" stroke="#0F1627" stroke-width="3">
+          <ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="14" cy="27" rx="6" ry="8"/><ellipse cx="26" cy="17" rx="6" ry="8"/>
+          <ellipse cx="38" cy="17" rx="6" ry="8"/><ellipse cx="50" cy="27" rx="6" ry="8"/>
+        </g>
+      </svg>
+      <div id="boot-title">TOSHI</div>
+      <div id="boot-sub">PAW HEIST</div>
+      <div id="boot-track"><div id="boot-bar"></div></div>
+      <div id="boot-label">Sneaking in…</div>
+    </div>
+
     <canvas id="three-stage"></canvas>
     <canvas id="game"></canvas>
     <div id="alarm-vignette"></div>

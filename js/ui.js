@@ -144,47 +144,33 @@ TCB.UI = {
   },
 
   title() {
-    const P = TCB.ASSET_PATHS, img = TCB.Art.images;
-    if (TCB.Intro && TCB.Intro.enabled) { this.skyTitle(); return; }          // the sky home with the scout bee
-    if (img.titleScreen) {                       // the provided title art, with tappable buttons on top
-      const IW = img.titleScreen.naturalWidth, IH = img.titleScreen.naturalHeight;
-      const H = this.TITLE_HOTSPOTS, pos = k => `left:${H[k].left}%;top:${H[k].top}%;width:${H[k].width}%;height:${H[k].height}%`;
-      const reg = k => { const [x, y, w, h] = this.TITLE_REGIONS[k]; return `left:${x / IW * 100}%;top:${y / IH * 100}%;width:${w / IW * 100}%;height:${h / IH * 100}%`; };
-      const [lx, ly, lw, lh] = this.TITLE_REGIONS.logo;
-      // the logo layer is a crop of the same image, so it lines up exactly and only ever grows (never reveals a gap)
-      const logoBg = `background-image:url('${P.titleScreen}');background-size:${IW / lw * 100}% auto;background-position:${lx / (IW - lw) * 100}% ${ly / (IH - lh) * 100}%`;
-      const muted = !TCB.Save.data.settings.sound;
-      this.show(`
-        <div class="title-art" style="--r:${(IW / IH).toFixed(4)};aspect-ratio:${IW}/${IH}">
-          <img src="${P.titleScreen}" alt="Toshi: Paw Heist — Top secret, Base chain. The Dog Syndicate stole the Toshi treasury and locked it in vaults across the city. Time to steal it back.">
-          <div class="logo-pulse" style="${reg('logo')};${logoBg}" aria-hidden="true"></div>
-          ${img.titleToshiSheet ? `<canvas class="title-toshi" data-title-toshi width="${TCB.TITLE_TOSHI.frameW}" height="${TCB.TITLE_TOSHI.frameH}" style="${reg('toshi')}" aria-hidden="true"></canvas>` : ''}
-          <a class="toshi-link" href="${this.TOSHI_SITE}" target="_blank" rel="noopener" style="${reg('toshi')}" aria-label="Toshi — visit toshithecat.com"></a>
-          <div class="toshi-toast hidden" role="status">Leaving the game for toshithecat.com. Tap again to go.</div>
-          <button class="hot" style="${pos('play')}" data-act="play" aria-label="Play"></button>
-          <button class="hot" style="${pos('howto')}" data-act="howto" aria-label="How to play"></button>
-          <button class="hot ${muted ? 'muted' : ''}" style="${pos('sound')}" data-act="sound" aria-label="Sound">${muted ? '🔇 Sound off' : ''}</button>
-        </div>
-        ${this.titleMenu()}
-        ${this.openseaButton()}`, 'title-full');
-      this.bindToshiLink();
-      this.bindLeaveLink(this.screen.querySelector('.opensea-pill'), this.screen.querySelector('.opensea-toast'));
-      return;
-    }
-    const logo = img.titleLogo ? `<img class="logo-img" src="${P.titleLogo}" alt="TOSHI">` : `<span class="logo-text">TOSHI</span>`;
-    const portrait = img.titlePortrait ? `<img src="${P.titlePortrait}" alt="Toshi">` : `<canvas data-toshi="portrait" width="420" height="420"></canvas>`;
+    const muted = !TCB.Save.data.settings.sound;
+    const unlocked = Math.min(TCB.Save.data.unlocked + 1, TCB.LEVELS.length);
     this.show(`
-      <div class="title-wrap">
-        <div class="stamp">TOP SECRET · BASE CHAIN</div>
-        <h1 class="logo">${logo}<small>PAW HEIST</small></h1>
-        <div class="portrait">${portrait}</div>
-        <p class="tag">The Dog Syndicate stole the Toshi treasury and locked it in vaults across the city.<b>Time to steal it back.</b></p>
-        <button class="btn big" data-act="play">▶ PLAY</button>
-        <div class="row">
-          <button class="btn alt" data-act="howto">How to play</button>
-          <button class="btn ghost" data-act="sound">${this.soundLabel()}</button>
+      <div class="home-shell">
+        <div class="home-left">
+          <div class="home-badge">TOP SECRET · BASE CHAIN</div>
+          <div class="home-emblem">
+            <img src="assets/ui/intro/logo.png" alt="Toshi: Paw Heist" class="home-logo" onerror="this.style.display='none'">
+          </div>
+          <div class="home-sub">3D STEALTH VAULT HEIST · ${unlocked}/${TCB.LEVELS.length} VAULTS</div>
         </div>
-      </div>`, 'title');
+        <div class="home-right">
+          <p class="home-tag">Sneak past the bear guards, crack the <b>green vault</b>, and escape back to <b>START</b>.</p>
+          <button class="btn big home-play" data-act="play">▶ PLAY</button>
+          <div class="home-btn-row">
+            <button class="btn alt" data-act="levels">Vaults</button>
+            <button class="btn alt" data-act="hideout">Hideout</button>
+          </div>
+          <div class="home-btn-row">
+            <button class="btn ghost" data-act="howto">How to play</button>
+            <button class="btn ghost" data-act="sound">${muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
+          </div>
+        </div>
+      </div>
+      ${this.titleMenu()}
+      ${this.openseaButton()}`, 'title-home');
+    this.bindLeaveLink(this.screen.querySelector('.opensea-pill'), this.screen.querySelector('.opensea-toast'));
   },
 
   /** Top-right button to Toshi's NFToshis 2.0 collection on OpenSea. Uses OpenSea's official logo if the file
@@ -362,7 +348,7 @@ TCB.UI = {
           <li><b>Coins:</b> grab the Toshi coins, then reach the green <b>EXIT</b> hatch.</li>
           <li><b>Dogs:</b> stay out of their vision cones. Yellow = calm, orange = curious, red = they see you!</li>
           <li><b>HIDE</b> (Space): stand in a box, under a table or in a berry bush and vanish.</li>
-          <li><b>KNOCK</b> (E): push a milk bottle off a shelf. Nearby guards run to check the noise.</li>
+          <li><b>KNOCK</b> (E): push a honey jar off a shelf. Nearby guards run to check the noise.</li>
           <li><b>Honey jars:</b> walk up and tap <b>GRAB</b>, then <b>THROW</b> (E) — it flies the way you face (the dashed arc shows where). Nearby bears go lick the honey for a few seconds with their flashlight off.</li>
           <li><b>Beehives:</b> <b>GRAB</b> a hive and <b>THROW</b> it like a jar. It smashes where it lands and the swarm chases the bears near that spot — they run around blind for 4 seconds and can't catch you.</li>
           <li><b>SQUEEZE:</b> walk into vents. Dogs can't follow — or see you in there.</li>
