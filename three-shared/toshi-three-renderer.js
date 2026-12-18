@@ -509,6 +509,21 @@ export class ToshiThreeRenderer {
   }
 
   isIntroActive() { return this.intro.active; }
+  setDiveReveal(r) { this.diveReveal = Math.max(0, Math.min(1, r)); }
+  projectWorld(wx, wy, wz, w, h) {
+    if (!this.camera) return null;
+    const p = new THREE.Vector3(wx, wy, wz);
+    p.project(this.camera);
+    return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h };
+  }
+  projectToshi(w, h) {
+    if (!this.toshiObj || !this.camera) return null;
+    const pos = this.toshiObj.group.position;
+    return this.projectWorld(pos.x, pos.y + 1.05, pos.z, w, h);
+  }
+  projectTile(tx, ty, w, h) {
+    return this.projectWorld(tx + 0.5, 1.0, ty + 0.5, w, h);
+  }
 
   startLevelIntro(levelIndex, levelDef) {
     this.intro = { active: true, t: 0, dur: 2.5, levelIdx: levelIndex };
@@ -1007,7 +1022,8 @@ export class ToshiThreeRenderer {
     const targetX = Math.max(3.2, Math.min(W - 3.2, tx + this.camLookAhead.x));
     const targetZ = Math.max(2.2, Math.min(H - 2.2, tz + this.camLookAhead.z));
     this.camTarget.lerp(new THREE.Vector3(targetX, 0.3, targetZ), k);
-    this.camPos.lerp(new THREE.Vector3(targetX, 9.8, targetZ + 8.4), k);
+    const diveLift = (1 - (this.diveReveal ?? 1)) * 3.8;
+    this.camPos.lerp(new THREE.Vector3(targetX, 9.8 + diveLift, targetZ + 8.4 + diveLift * 0.55), k);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camTarget);
     this.camInit = true;

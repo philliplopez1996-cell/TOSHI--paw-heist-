@@ -46,8 +46,9 @@ async function boot() {
 
   // Tap / Space / Enter skips active intro cleanly
   const skipAnyIntro = () => {
-    if (window.App && App.state === 'diving' && TCB.Intro && TCB.Intro.dive) {
-      TCB.Intro.dive.skip = true;
+    if (window.App && App.state === 'diving' && TCB.Intro) {
+      if (TCB.Intro.dive) TCB.Intro.dive.skip = true;
+      if (TCB.Intro.carry) TCB.Intro.carry.skip = true;
     } else if (renderer.isIntroActive()) {
       renderer.skipIntro();
     }
@@ -185,24 +186,15 @@ async function boot() {
       return origAction(act, data);
     };
 
-    let transitioning = false;
+    // Continuous Scout-Bee Level-to-Level Carry Transition (replaces dark curtain cut!)
     window.ToshiTransitionToLevel = function (nextIdx) {
-      if (transitioning || nextIdx < 0 || nextIdx >= TCB.LEVELS.length) return;
-      transitioning = true;
-      const L = TCB.LEVELS[nextIdx];
-      const curtain = document.getElementById('level-curtain');
-      const kicker = document.getElementById('lc-kicker');
-      const name = document.getElementById('lc-name');
-      if (kicker) kicker.textContent = 'VAULT 1-' + (nextIdx + 1);
-      if (name) name.textContent = L.name;
-      if (curtain) curtain.classList.add('active');
-      setTimeout(() => {
-        App.diveIntoLevel(nextIdx, false);
-        setTimeout(() => {
-          if (curtain) curtain.classList.remove('active');
-          transitioning = false;
-        }, 280);
-      }, 360);
+      if (nextIdx < 0 || nextIdx >= TCB.LEVELS.length) return;
+      if (App.state === 'diving') return;
+      if (TCB.Intro && TCB.Intro.enabled && TCB.Intro.startCarry) {
+        TCB.Intro.startCarry(App, nextIdx);
+      } else {
+        App.startLevel(nextIdx);
+      }
     };
 
     const params = new URLSearchParams(window.location.search);

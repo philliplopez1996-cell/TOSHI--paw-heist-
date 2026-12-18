@@ -21,7 +21,7 @@
   const Intro = TCB.Intro = {
     enabled: true, img: {}, loaded: false, visible: false,
     sky: null, fx: null, W: 0, H: 0, dpr: 1, layers: null, clouds: null,
-    t0: null, dive: null, parts: null,
+    t0: null, dive: null, carry: null, parts: null, comp: null, lastBeePos: null,
 
     load() {
       const files = { bee: 'assets/ui/intro/bee.webp', logo: 'assets/ui/intro/logo.png', plank: 'assets/ui/intro/plank.webp' };
@@ -39,7 +39,7 @@
         const mk = (id, z) => { const c = document.createElement('canvas'); c.id = id; c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z + ';display:none'; host.appendChild(c); return c; };
         this.sky = mk('sky', 5); this.fx = mk('fx', 40);
         this.sctx = this.sky.getContext('2d'); this.fctx = this.fx.getContext('2d');
-        const skip = () => { if (window.App && App.state === 'diving' && this.dive) this.dive.skip = true; };
+        const skip = () => { if (window.App && App.state === 'diving') { if (this.dive) this.dive.skip = true; if (this.carry) this.carry.skip = true; } };
         window.addEventListener('pointerdown', skip); window.addEventListener('keydown', skip);
       }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -338,13 +338,35 @@
     frame(t, dt, app) {
       const home = document.querySelector('.sky-home');
       const diving = app.state === 'diving';
-      if (!home && !diving) { this.idleSince = null; app.warmGame = null; if (this.visible) { this.sky.style.display = this.fx.style.display = 'none'; this.visible = false; } return; }
+      const inGameBee = (app.state === 'playing' || app.state === 'results') && app.game;
+      if (!home && !diving && !inGameBee) {
+        this.idleSince = null; app.warmGame = null;
+        if (this.visible) { this.sky.style.display = this.fx.style.display = 'none'; this.visible = false; }
+        return;
+      }
       const w = app.vw, h = app.vh; this.ensure(w, h);
       const sg = this.sctx, fg = this.fctx, dpr = this.dpr;
-      if (!this.visible) { this.sky.style.display = this.fx.style.display = 'block'; this.visible = true; }
+      const needSky = !!(home || diving);
+      if (!this.visible) { this.visible = true; }
+      this.sky.style.display = needSky ? 'block' : 'none';
+      this.fx.style.display = 'block';
       sg.setTransform(dpr, 0, 0, dpr, 0, 0); fg.setTransform(dpr, 0, 0, dpr, 0, 0);
-      sg.clearRect(0, 0, w, h); fg.clearRect(0, 0, w, h);
+      if (needSky) sg.clearRect(0, 0, w, h);
+      fg.clearRect(0, 0, w, h);
       const sz = clamp(Math.min(w, h) * 0.07, 34, 64);
+
+      // ---- live in-game companion scout bee (arrival zip, escape beacon cheer, victory orbit) ----
+      if (!home && !diving && inGameBee) {
+        this.drawCompanion(fg, w, h, t, dt, app, sz);
+        return;
+      }
+
+      // ---- continuous scout-bee level-to-level carry transition ----
+      if (diving && this.carry) {
+        this.frameCarry(sg, fg, w, h, t, dt, app, sz);
+        return;
+      }
+
       const dive = this.dive;
       if (!diving || !dive) {
         // ---- home idle ----
@@ -505,7 +527,7 @@
         }
       }
       // Populate per-level heist banner
-      const badge = document.getElementById('lic-badge');
+      const badge = document.getElementById('lic-kicker');
       const title = document.getElementById('lic-title');
       const sub = document.getElementById('lic-sub');
       if (badge) badge.textContent = 'VAULT 1-' + (lvlIdx + 1) + ' · SCOUT BEE DROP-IN';
@@ -519,9 +541,299 @@
       const card = document.getElementById('level-intro-card');
       if (card) card.classList.remove('show');
       if (window.ToshiThree && ToshiThree.setDiveReveal) ToshiThree.setDiveReveal(1);
+      const landPos = this.dive ? { x: this.dive.land.x, y: this.dive.land.y - 36 } : null;
       this.dive = null;
       this.fctx.clearRect(0, 0, this.W, this.H);
       app.finishDive();
+      this.enterArrival(landPos);
+    },
+
+    /* ---------- Live in-game companion scout bee ---------- */
+    enterArrival(startPos) {
+      this.comp = { mode: 'arrival', t: 0, startPos: startPos || null, trail: [] };
+    },
+    drawCompanion(fg, w, h, t, dt, app, sz) {
+      const g = app.game;
+      if (!g) return;
+      const bsz = sz * 0.78;
+      const toshiPt = (window.ToshiThree && ToshiThree.projectToshi) ? ToshiThree.projectToshi(w, h) : { x: w * 0.5, y: h * 0.52 };
+      const vaultPt = (window.ToshiThree && ToshiThree.projectTile && g.exit) ? ToshiThree.projectTile(g.exit.x, g.exit.y, w, h) : { x: w * 0.85, y: h * 0.2 };
+      const startPt = (window.ToshiThree && ToshiThree.projectTile && g.start) ? ToshiThree.projectTile(g.start.x, g.start.y, w, h) : toshiPt;
+
+      const isVictory = app.state === 'results' || g.state === 'won';
+      const isEscape = !isVictory && !!g.vaultLooted;
+
+      if (!this.comp) this.comp = { mode: 'idle', t: 0, trail: [] };
+      if (isVictory && this.comp.mode !== 'victory') {
+        this.comp = { mode: 'victory', t: 0, trail: [] };
+      } else if (isEscape && this.comp.mode !== 'escape') {
+        this.comp = { mode: 'escape', t: 0, trail: [] };
+      }
+
+      const c = this.comp;
+      c.t += Math.min(dt, 0.05);
+      let x = null, y = null, vx = 1, vy = 0, alpha = 1, glow = 0.55;
+
+      if (c.mode === 'arrival') {
+        if (c.t < 0.95) {
+          // Cheerful flutter around 3D Toshi right after the clouds part
+          const a = c.t * 5.2;
+          const r = 34 + Math.sin(c.t * 4) * 6;
+          x = toshiPt.x + Math.cos(a) * r;
+          y = toshiPt.y - 38 + Math.sin(a * 1.4) * 14;
+          vx = -Math.sin(a); vy = Math.cos(a * 1.4) * 0.4;
+        } else if (c.t < 2.25) {
+          // Zip off toward the Green Vault direction as a charming visual cue!
+          const u = sm5(0.95, 2.25, c.t);
+          const dx = vaultPt.x - toshiPt.x, dy = vaultPt.y - toshiPt.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const tx = toshiPt.x + (dx / dist) * Math.min(dist, Math.max(w, h) * 0.62);
+          const ty = toshiPt.y + (dy / dist) * Math.min(dist, Math.max(w, h) * 0.62) - Math.sin(u * Math.PI) * 55;
+          const sx = toshiPt.x + Math.cos(0.95 * 5.2) * 34;
+          const sy = toshiPt.y - 38 + Math.sin(0.95 * 5.2 * 1.4) * 14;
+          x = lerp(sx, tx, u);
+          y = lerp(sy, ty, u);
+          vx = tx - sx; vy = ty - sy;
+          alpha = 1 - sm(1.85, 2.25, c.t);
+        } else {
+          c.mode = 'idle';
+          return;
+        }
+      } else if (c.mode === 'escape') {
+        // Hover & cheer above the glowing START / Escape beacon once the vault is cracked
+        const introFade = sm(0, 0.5, c.t);
+        const a = t * 2.6;
+        x = startPt.x + Math.cos(a) * 38;
+        y = startPt.y - 44 + Math.sin(a * 1.7) * 12 - (1 - introFade) * 90;
+        vx = -Math.sin(a); vy = Math.cos(a * 1.7) * 0.35;
+        alpha = introFade;
+        glow = 0.65;
+      } else if (c.mode === 'victory') {
+        // Swoop in and orbit 3D Toshi happily on victory!
+        const swoop = sm5(0, 0.55, c.t);
+        const a = c.t * 3.8;
+        const ox = toshiPt.x + Math.cos(a) * 52;
+        const oy = toshiPt.y - 42 + Math.sin(a) * 20;
+        x = lerp(w * 0.88, ox, swoop);
+        y = lerp(h * 0.14, oy, swoop);
+        vx = -Math.sin(a); vy = Math.cos(a) * 0.4;
+        glow = 0.78;
+      } else {
+        return;
+      }
+
+      this.lastBeePos = { x, y, vx, vy };
+      c.trail.push({ x, y, t });
+      while (c.trail.length > 26) c.trail.shift();
+
+      // Golden stardust trail behind the live companion bee
+      fg.save();
+      fg.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < c.trail.length; i++) {
+        const pt = c.trail[i], u = (i + 1) / c.trail.length;
+        const r = (1.5 + 3.0 * u) * alpha;
+        fg.fillStyle = 'rgba(255,222,120,' + (u * u * 0.65 * alpha) + ')';
+        fg.beginPath(); fg.arc(pt.x, pt.y, r, 0, TAU); fg.fill();
+      }
+      fg.restore();
+
+      fg.save();
+      fg.globalAlpha = alpha;
+      this.bee(fg, x, y, bsz, vx || 1, vy, t, glow, null);
+      fg.restore();
+    },
+
+    /* ---------- Continuous Scout-Bee Level-to-Level Carry Transition (Zero Dark Curtain!) ---------- */
+    startCarry(app, nextIdx) {
+      const w = app.vw, h = app.vh;
+      const oldGame = app.game;
+      const L = TCB.LEVELS[nextIdx];
+      if (!L) return;
+      const toshiPt = (window.ToshiThree && ToshiThree.projectToshi) ? ToshiThree.projectToshi(w, h) : { x: w * 0.5, y: h * 0.52 };
+      const startPos = this.lastBeePos ? { x: this.lastBeePos.x, y: this.lastBeePos.y } : { x: toshiPt.x + 42, y: toshiPt.y - 40 };
+
+      // Populate per-level banner cleanly with the REAL level number (1-1 .. 1-5)
+      const kicker = document.getElementById('lic-kicker');
+      const title = document.getElementById('lic-title');
+      const sub = document.getElementById('lic-sub');
+      if (kicker) kicker.textContent = 'VAULT 1-' + (nextIdx + 1) + ' · SCOUT BEE DROP-IN';
+      if (title) title.textContent = L.name;
+      if (sub) sub.textContent = 'Crack the green vault · Escape back to START';
+
+      if (TCB.UI.screen) TCB.UI.screen.classList.add('diving');
+      app.introLevelIndex = nextIdx;
+      app.setState('diving');
+      this.dive = null;
+      this.carry = {
+        t0: null,
+        oldGame,
+        nextIdx,
+        nextGame: null,
+        swapped: false,
+        startPos,
+        toshiPt,
+        land: { x: w * 0.5, y: h * 0.52 },
+        trail: [],
+        skip: false,
+      };
+    },
+
+    frameCarry(sg, fg, w, h, t, dt, app, sz) {
+      const c = this.carry;
+      if (c.t0 === null) c.t0 = t;
+      const tp = t - c.t0;
+      const T_CARRY = 2.55;
+      if (c.skip || tp >= T_CARRY) { this.finishCarry(app); return; }
+
+      // Fade out results screen cleanly in the first 0.25s
+      const scr = TCB.UI.screen;
+      if (scr) { scr.style.opacity = String(1 - sm(0, 0.25, tp)); scr.style.pointerEvents = 'none'; }
+
+      // Phase B swap: once clouds 100% blanket the screen (tp >= 0.85s), silently build & render the next 3D level underneath!
+      if (!c.swapped && tp >= 0.85) {
+        c.swapped = true;
+        const noop = () => {};
+        const L = TCB.LEVELS[c.nextIdx];
+        c.nextGame = new TCB.Game(L, app.save, { onHint: noop, onSmoke: noop, onCaught: noop, onWin: noop }, app.mode);
+        c.nextGame.topPad = app.hudH || 54;
+        app.introGame = c.nextGame;
+        if (scr) TCB.UI.hide();
+      }
+
+      // Cloud curtain & reveal envelope:
+      // Phase A (0.00 -> 0.85): clouds sweep IN from edges (part 1 -> 0, alpha 0 -> 1)
+      // Phase B (0.85 -> 1.50): full sunlit cloud glide (part 0, alpha 1)
+      // Phase C (1.50 -> 2.55): clouds part OUT over the new 3D vault (part 0 -> 1, reveal 0 -> 1)
+      let skyAlpha = 0, part = 1, D = 2.55, reveal = 1;
+      if (tp < 0.85) {
+        const uIn = sm5(0.15, 0.82, tp);
+        skyAlpha = uIn;
+        part = 1 - uIn;
+        D = lerp(3.15, 2.55, uIn);
+        reveal = 1 - uIn;
+      } else if (tp < 1.50) {
+        skyAlpha = 1;
+        part = 0;
+        D = 2.55 - Math.sin(((tp - 0.85) / 0.65) * Math.PI) * 0.22;
+        reveal = 0;
+      } else {
+        const uOut = sm5(1.50, 2.38, tp);
+        skyAlpha = 1 - uOut;
+        part = uOut;
+        D = lerp(2.55, 3.35, uOut);
+        reveal = uOut;
+      }
+
+      // Render active 3D level underneath the clouds (old vault during Phase A, new vault during Phase B/C)
+      const activeGame = c.swapped ? c.nextGame : c.oldGame;
+      if (activeGame) {
+        if (window.ToshiThree && ToshiThree.setDiveReveal) ToshiThree.setDiveReveal(c.swapped ? reveal : 1);
+        activeGame.anim = (activeGame.anim || 0) + dt;
+        activeGame.draw(app.ctx, w, h, dt);
+        if (c.swapped && window.ToshiThree && ToshiThree.projectToshi) {
+          const pt = ToshiThree.projectToshi(w, h);
+          if (pt) { c.land.x = pt.x; c.land.y = pt.y; }
+        }
+      }
+
+      // Draw painted sunlit sky & parting/sweeping cloud bank on #sky
+      if (skyAlpha > 0.005) {
+        this.drawSky(sg, w, h, t, D, skyAlpha, part);
+      }
+
+      // Show per-level banner during cloud glide & early reveal
+      const card = document.getElementById('level-intro-card');
+      if (card) card.classList.toggle('show', tp >= 0.78 && tp <= 2.28);
+
+      // Compute continuous Scout Bee flight path across all 3 phases!
+      let bx, by, vx, vy, bsz = sz;
+      if (tp < 0.85) {
+        // Phase A: celebratory loop around old Toshi then smooth climb into upper sky
+        const u = sm5(0, 0.85, tp);
+        const loopAng = tp * 6.5;
+        const loopR = (1 - u) * 44;
+        const tx = lerp(c.startPos.x, w * 0.24, u) + Math.cos(loopAng) * loopR;
+        const ty = lerp(c.startPos.y, h * 0.28, u) - Math.sin(u * Math.PI) * h * 0.14 + Math.sin(loopAng) * loopR * 0.45;
+        bx = tx; by = ty;
+        vx = (w * 0.24 - c.startPos.x) * 0.4 - Math.sin(loopAng) * loopR * 0.2;
+        vy = -120;
+        bsz = sz * lerp(0.82, 1.18, u);
+      } else if (tp < 1.50) {
+        // Phase B: joyful sunlit glide left-to-right across the clouds
+        const u = sm5(0.85, 1.50, tp);
+        bx = lerp(w * 0.24, w * 0.72, u);
+        by = h * 0.30 + Math.sin(u * Math.PI * 1.6) * h * 0.07;
+        vx = 1; vy = Math.cos(u * Math.PI * 1.6) * 0.25;
+        bsz = sz * 1.22;
+      } else {
+        // Phase C: bank downward and dive straight onto new 3D Toshi!
+        const u = sm5(1.50, 2.48, tp);
+        const hx = c.land.x, hy = c.land.y - Math.min(h * 0.09, 56);
+        bx = lerp(w * 0.72, hx, u) + Math.sin(u * Math.PI) * w * 0.06;
+        by = lerp(h * 0.30, hy, u) - Math.sin(u * Math.PI) * h * 0.05;
+        vx = hx - w * 0.72; vy = hy - h * 0.30;
+        bsz = sz * lerp(1.22, 0.85, u);
+      }
+
+      c.trail.push({ x: bx, y: by });
+      while (c.trail.length > 48) c.trail.shift();
+
+      // Draw golden sparkle trail + twinkling four-point stars
+      fg.save();
+      fg.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < c.trail.length; i++) {
+        const pt = c.trail[i], u = (i + 1) / c.trail.length;
+        const s = 2.5 + 4.5 * u;
+        fg.fillStyle = 'rgba(255,216,115,' + (u * u * 0.85) + ')';
+        fg.beginPath(); fg.arc(pt.x, pt.y, s, 0, TAU); fg.fill();
+        if (i % 6 === 0) {
+          const r = (4 + 7 * u) * (0.6 + 0.4 * Math.sin(t * 14 + i));
+          fg.fillStyle = 'rgba(255,248,220,' + (u * 0.75) + ')';
+          fg.beginPath();
+          fg.moveTo(pt.x, pt.y - r); fg.lineTo(pt.x + r * 0.18, pt.y - r * 0.18);
+          fg.lineTo(pt.x + r, pt.y); fg.lineTo(pt.x + r * 0.18, pt.y + r * 0.18);
+          fg.lineTo(pt.x, pt.y + r); fg.lineTo(pt.x - r * 0.18, pt.y + r * 0.18);
+          fg.lineTo(pt.x - r, pt.y); fg.lineTo(pt.x - r * 0.18, pt.y - r * 0.18);
+          fg.closePath(); fg.fill();
+        }
+      }
+      fg.restore();
+
+      // Draw the exact same Scout Bee!
+      this.bee(fg, bx, by, bsz, vx || 1, vy, t, 0.78, null);
+      this.lastBeePos = { x: bx, y: by, vx, vy };
+
+      // Warm golden landing burst right as the bee arrives at the new 3D Toshi
+      const rb = sm(2.15, 2.52, tp);
+      if (rb > 0) {
+        fg.save(); fg.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 18; i++) {
+          const a = i / 18 * TAU + hash(i) * 0.4, r = rb * (36 + hash(i * 3) * 48);
+          fg.fillStyle = 'rgba(255,214,110,' + (1 - rb) * 0.9 + ')';
+          fg.beginPath(); fg.arc(c.land.x + Math.cos(a) * r, c.land.y - 24 + Math.sin(a) * r, 3, 0, TAU); fg.fill();
+        }
+        fg.restore();
+      }
+    },
+
+    finishCarry(app) {
+      const c = this.carry;
+      const scr = TCB.UI.screen; if (scr) { scr.style.opacity = ''; scr.style.pointerEvents = ''; scr.classList.remove('diving'); }
+      const card = document.getElementById('level-intro-card');
+      if (card) card.classList.remove('show');
+      if (window.ToshiThree && ToshiThree.setDiveReveal) ToshiThree.setDiveReveal(1);
+      if (c && !c.swapped) {
+        const noop = () => {};
+        const L = TCB.LEVELS[c.nextIdx];
+        c.nextGame = new TCB.Game(L, app.save, { onHint: noop, onSmoke: noop, onCaught: noop, onWin: noop }, app.mode);
+        c.nextGame.topPad = app.hudH || 54;
+        app.introGame = c.nextGame;
+      }
+      const landPos = c ? { x: c.land.x, y: c.land.y - 36 } : null;
+      this.carry = null;
+      this.fctx.clearRect(0, 0, this.W, this.H);
+      app.finishDive();
+      this.enterArrival(landPos);
     },
   };
 
