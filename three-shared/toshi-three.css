@@ -237,3 +237,97 @@ body.three-active #game { opacity: 0; }
 /* Keep menu/OpenSea pills tucked cleanly in the top corners without colliding with .home-shell */
 #screen.title-home .menu-wrap { top: 10px; left: 10px; }
 #screen.title-home .opensea-wrap { top: 10px; right: 10px; }
+
+/* ---- Smooth Level Results Fade-In ---- */
+#screen .panel.results {
+  animation: resultsFadeIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes resultsFadeIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---- 3D Level Intro Title Card (All 5 Levels) ---- */
+#level-intro-card {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: clamp(18px, 5vh, 46px);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+#level-intro-card.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+#level-intro-card .lic-box {
+  padding: clamp(10px, 2.2vh, 18px) clamp(20px, 4vw, 38px);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(9, 25, 76, 0.90), rgba(7, 16, 48, 0.94));
+  border: 2px solid rgba(169, 223, 255, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 6, 28, 0.65);
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+#level-intro-card .lic-kicker {
+  font: 900 clamp(10px, 2vh, 13px)/1.1 "Inter Tight", sans-serif;
+  letter-spacing: 2.2px;
+  color: #ffcf3a;
+  text-transform: uppercase;
+}
+#level-intro-card .lic-title {
+  margin-top: 4px;
+  font: 900 clamp(20px, 4.8vh, 34px)/1.1 "Inter Tight", sans-serif;
+  color: #ffffff;
+  text-shadow: 0 3px 0 #09122b;
+}
+#level-intro-card .lic-sub {
+  margin-top: 5px;
+  font: 700 clamp(11px, 2.2vh, 14px)/1.2 "Inter Tight", sans-serif;
+  color: #a9dfff;
+}
+#level-intro-card .lic-skip {
+  margin-top: 8px;
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  font: 700 11px/1.2 "Inter Tight", sans-serif;
+  color: rgba(230, 244, 255, 0.85);
+}
+
+/* ---- Silky Level-to-Level Cross-Fade Curtain ---- */
+#level-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  opacity: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(110% 90% at 50% 40%, #1545b5 0%, #081845 70%, #040b24 100%);
+  transition: opacity 0.34s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#level-curtain.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+#level-curtain .lc-kicker {
+  font: 900 clamp(11px, 2.4vh, 14px)/1 "Inter Tight", sans-serif;
+  letter-spacing: 3px;
+  color: #ffcf3a;
+}
+#level-curtain .lc-name {
+  font: 900 clamp(24px, 5.5vh, 42px)/1.1 "Inter Tight", sans-serif;
+  color: #fff;
+  text-shadow: 0 4px 0 #070e24;
+}

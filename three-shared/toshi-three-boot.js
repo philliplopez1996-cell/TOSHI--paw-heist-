@@ -1,6 +1,5 @@
 /* =========================================================================
-   TOSHI: PAW HEIST — Full 3D Three.js Boot (Root Game Entry)
-   Loads core game scripts from js/ and mounts the Three.js 3D renderer.
+   TOSHI: PAW HEIST — Full 3D Three.js Boot (v3: All-Level Intros & Smooth Transitions)
    ========================================================================= */
 import { ToshiThreeRenderer } from './toshi-three-renderer.js';
 
@@ -28,8 +27,7 @@ function getStageSize() {
     : { w: window.innerWidth, h: window.innerHeight, portrait: false };
 }
 
-// Phone self-rotation: remap pointer coordinates into the rotated landscape stage
-// so the floating joystick appears under the thumb and drags in the exact visual direction.
+// Phone self-rotation pointer coordinate remap
 ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(type => {
   window.addEventListener(type, e => {
     if (!document.body.classList.contains('portrait-rotated')) return;
@@ -45,6 +43,21 @@ async function boot() {
   const threeCanvas = document.getElementById('three-stage');
   const renderer = new ToshiThreeRenderer(threeCanvas);
   window.ToshiThree = renderer;
+
+  // Tap / Space / Enter skips active 3D level intro cleanly
+  const skipIntro = () => {
+    if (renderer.isIntroActive()) renderer.skipIntro();
+  };
+  window.addEventListener('pointerdown', skipIntro);
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (renderer.isIntroActive() && (k === ' ' || k === 'enter' || k === 'escape')) {
+      renderer.skipIntro();
+    } else if (window.App && App.state === 'results' && (k === ' ' || k === 'enter')) {
+      const nextBtn = document.querySelector('#screen [data-act="next"]');
+      if (nextBtn) nextBtn.click();
+    }
+  });
 
   let v = String(Date.now());
   try {
@@ -63,6 +76,16 @@ async function boot() {
       TCB_BOOT.set(((i + 1) / FILES.length) * 0.25, 'Warming up 3D vault…');
     }
     if (f === 'game' && TCB.Game) {
+      // Freeze player movement/detection during the brief 3D level intro swoop while keeping guards alive
+      const origUpdate = TCB.Game.prototype.update;
+      TCB.Game.prototype.update = function (dt, input, realDt) {
+        if (renderer.isIntroActive()) {
+          this.anim = (this.anim || 0) + dt;
+          for (const l of this.lasers) this.updateLasers();
+          return;
+        }
+        return origUpdate.call(this, dt, input, realDt);
+      };
       TCB.Game.prototype.draw = function (_ctx, vw, vh, dt) {
         renderer.render(this, vw, vh, dt);
       };
@@ -90,24 +113,60 @@ async function boot() {
       const showThree = ['playing', 'paused', 'busted', 'results'].includes(s);
       document.body.classList.toggle('three-active', showThree);
       if (!showThree) {
+        renderer.skipIntro();
         const av = document.getElementById('alarm-vignette');
         if (av) av.style.opacity = '0';
       }
+    };
+
+    // Route 'next' action from Results screen through the smooth curtain transition!
+    const origAction = App.action.bind(App);
+    App.action = function (act, data) {
+      if (act === 'next') {
+        window.ToshiTransitionToLevel(+(data && data.idx));
+        return;
+      }
+      return origAction(act, data);
+    };
+
+    // Trigger 3D Scout-Bee & Vault Drop-In Intro on ALL 5 LEVELS!
+    const origStartLevel = App.startLevel.bind(App);
+    App.startLevel = function (i, reuse) {
+      origStartLevel(i, reuse);
+      const L = TCB.LEVELS[i];
+      if (L) renderer.startLevelIntro(i, L);
+    };
+
+    // Smooth animated cross-fade curtain transition to the next level!
+    let transitioning = false;
+    window.ToshiTransitionToLevel = function (nextIdx) {
+      if (transitioning || nextIdx < 0 || nextIdx >= TCB.LEVELS.length) return;
+      transitioning = true;
+      const L = TCB.LEVELS[nextIdx];
+      const curtain = document.getElementById('level-curtain');
+      const kicker = document.getElementById('lc-kicker');
+      const name = document.getElementById('lc-name');
+      if (kicker) kicker.textContent = 'VAULT 1-' + (nextIdx + 1);
+      if (name) name.textContent = L.name;
+      if (curtain) curtain.classList.add('active');
+      setTimeout(() => {
+        App.startLevel(nextIdx);
+        setTimeout(() => {
+          if (curtain) curtain.classList.remove('active');
+          transitioning = false;
+        }, 260);
+      }, 360);
     };
 
     const params = new URLSearchParams(window.location.search);
     const lvlParam = params.get('level');
     if (lvlParam !== null) {
       const waitForReady = setInterval(() => {
-        if (!document.getElementById('boot') && TCB.Art && TCB.Art.images && TCB.Art.images.floorA && TCB.Art.images.toshiSheet && TCB.Art.images.bearSheet) {
+        if (!document.getElementById('boot') && TCB.Art && TCB.Art.images && TCB.Art.images.floorA) {
           clearInterval(waitForReady);
           let idx = parseInt(lvlParam, 10);
-          if (Number.isNaN(idx)) {
-            idx = TCB.LEVELS.findIndex(l => l.id === lvlParam);
-          }
-          if (idx >= 0 && idx < TCB.LEVELS.length) {
-            App.startLevel(idx);
-          }
+          if (Number.isNaN(idx)) idx = TCB.LEVELS.findIndex(l => l.id === lvlParam);
+          if (idx >= 0 && idx < TCB.LEVELS.length) App.startLevel(idx);
         }
       }, 60);
     }

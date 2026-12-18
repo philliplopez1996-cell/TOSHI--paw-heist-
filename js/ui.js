@@ -512,7 +512,7 @@ TCB.UI = {
       return;
     }
     const nextBtn = r.hasNext
-      ? `<button class="btn big" data-act="brief" data-idx="${r.index + 1}">▶ Next heist</button>`
+      ? `<button class="btn big" data-act="next" data-idx="${r.index + 1}">▶ Next heist</button>`
       : `<p class="cleared">🏆 District cleared! The Dog Syndicate is shaking in its collars.</p>`;
     this.show(`
       <div class="panel results">
