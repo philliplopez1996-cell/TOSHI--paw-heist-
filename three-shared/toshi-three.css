@@ -331,3 +331,85 @@ body.three-active #game { opacity: 0; }
   color: #fff;
   text-shadow: 0 4px 0 #070e24;
 }
+
+/* Restored Sky Home responsive overrides (Desktop, Phone Landscape 844x390, Phone Portrait-Rotated 390x844) */
+.screen.sky {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 20 !important;
+  overflow: hidden !important;
+}
+.sky-home {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: clamp(32px, 6%, 64px) 16px clamp(14px, 3%, 28px) !important;
+  box-sizing: border-box !important;
+}
+.sky-home .sh-badge {
+  position: absolute !important;
+  right: 16px !important;
+  bottom: 14px !important;
+  width: 58px !important;
+  height: 58px !important;
+}
+.sky-home .toshi-toast {
+  position: absolute !important;
+  right: 14px !important;
+  bottom: 80px !important;
+}
+/* Compact horizontal side-by-side layout on short landscape screens AND portrait-rotated phones */
+@media (max-height: 520px) {
+  .sky-home {
+    --ph: clamp(42px, 13.5vh, 56px) !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: clamp(18px, 4.5vw, 44px) !important;
+    padding: 46px 72px 18px 24px !important;
+  }
+  .sky-home .sh-logo {
+    height: clamp(110px, 46vh, 175px) !important;
+    max-width: 44vw !important;
+  }
+  .sky-home .sh-planks {
+    margin-top: 0 !important;
+    gap: 5px !important;
+  }
+  .sky-home .sh-badge {
+    width: 48px !important;
+    height: 48px !important;
+  }
+}
+body.portrait-rotated .sky-home {
+  --ph: 48px !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 28px !important;
+  padding: 44px 72px 16px 24px !important;
+}
+body.portrait-rotated .sky-home .sh-logo {
+  height: 155px !important;
+  max-width: 42% !important;
+}
+body.portrait-rotated .sky-home .sh-planks {
+  margin-top: 0 !important;
+  gap: 5px !important;
+}
+body.portrait-rotated .sky-home .plank {
+  width: 170px !important;
+  max-width: 200px !important;
+  font-size: 19px !important;
+}
+body.portrait-rotated .sky-home .sh-badge {
+  width: 48px !important;
+  height: 48px !important;
+}
+/* Ensure #level-intro-card floats cleanly ABOVE #fx (z-index:40) during cloud dive */
+#level-intro-card {
+  z-index: 44 !important;
+}

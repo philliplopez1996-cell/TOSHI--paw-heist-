@@ -144,6 +144,7 @@ TCB.UI = {
   },
 
   title() {
+    if (TCB.Intro && TCB.Intro.enabled) { this.skyTitle(); return; }
     const muted = !TCB.Save.data.settings.sound;
     const unlocked = Math.min(TCB.Save.data.unlocked + 1, TCB.LEVELS.length);
     this.show(`

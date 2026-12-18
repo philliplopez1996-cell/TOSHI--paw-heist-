@@ -35,7 +35,8 @@
     /* ---------- canvases ---------- */
     ensure(w, h) {
       if (!this.sky) {
-        const mk = (id, z) => { const c = document.createElement('canvas'); c.id = id; c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z + ';display:none'; document.body.appendChild(c); return c; };
+        const host = document.getElementById('viewport-rotator') || document.body;
+        const mk = (id, z) => { const c = document.createElement('canvas'); c.id = id; c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z + ';display:none'; host.appendChild(c); return c; };
         this.sky = mk('sky', 5); this.fx = mk('fx', 40);
         this.sctx = this.sky.getContext('2d'); this.fctx = this.fx.getContext('2d');
         const skip = () => { if (window.App && App.state === 'diving' && this.dive) this.dive.skip = true; };
@@ -356,17 +357,21 @@
       if (dive.t0 === null) { dive.t0 = t; }
       const tp = t - dive.t0 + (dive.skipTo || 0);
       if (dive.skip || tp >= T_END) { this.finish(app); return; }
-      const D = depthAt(tp), reveal = sm5(2.55, 3.55, tp), part = sm5(2.2, 3.5, tp);
-      // ---- the real Level 1 under the sky: zoom in from far away while the clouds hide it ----
-      const game = dive.game, zoom = lerp(0.6, 1, easeOut5((tp - 2.2) / 1.8));
-      const ctx = app.ctx;
-      if (reveal > 0) {
-        ctx.save();
-        const sur = game.surround(w, h, ctx.canvas.width / w);
-        ctx.drawImage(sur, 0, 0, w, h);
-        ctx.translate(dive.land.x, dive.land.y); ctx.scale(zoom, zoom); ctx.translate(-dive.land.x, -dive.land.y);
-        game.anim += dt; game.draw(ctx, w, h, 0);
-        ctx.restore();
+      const D = depthAt(tp), reveal = sm5(2.45, 3.55, tp), part = sm5(2.15, 3.5, tp);
+      // ---- the real 3D Three.js level under the parting clouds ----
+      const game = dive.game;
+      if (window.ToshiThree && ToshiThree.setDiveReveal) ToshiThree.setDiveReveal(reveal);
+      game.anim += dt;
+      game.draw(app.ctx, w, h, dt);
+      if (window.ToshiThree && ToshiThree.projectToshi) {
+        const pt = ToshiThree.projectToshi(w, h);
+        if (pt) { dive.land.x = pt.x; dive.land.y = pt.y; }
+      }
+      // Show per-level heist banner cleanly during the cloud dive
+      const card = document.getElementById('level-intro-card');
+      if (card) {
+        const showCard = tp >= 0.75 && tp <= 3.75;
+        card.classList.toggle('show', showCard);
       }
       // ---- the sky above it ----
       this.drawSky(sg, w, h, t, D, 1 - reveal, part);
@@ -399,9 +404,15 @@
       g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(-w * 0.1, -hh * 0.42, w * 0.22, w * 0.09, fl * 0.5 - 0.4, 0, TAU); g.fill();
       g.restore();
     },
+    toStageRect(el) {
+      const r = el.getBoundingClientRect();
+      if (!document.body.classList.contains('portrait-rotated')) return r;
+      const vw = window.innerWidth;
+      return { left: r.top, top: vw - r.right, right: r.bottom, bottom: vw - r.left, width: r.height, height: r.width };
+    },
     perch(home, sz) {
       const p = home && home.querySelector('.plank.sound'); if (!p) return null;
-      const r = p.getBoundingClientRect(); return { x: r.right - r.width * 0.1, y: r.top - sz * 0.12 };
+      const r = this.toStageRect(p); return { x: r.right - r.width * 0.1, y: r.top - sz * 0.12 };
     },
     /** soft speed-streaks rushing past while the bee dives (strength follows the dive speed) */
     drawStreaks(g, tp) {
@@ -459,30 +470,55 @@
       g.draw(app.ctx, app.vw, app.vh, 0); g.warmed = true;
     },
 
-    /* ---------- Play pressed: set up the dive ---------- */
-    start(app, game) {
+    /* ---------- Play pressed or next level: set up the scout-bee cloud dive ---------- */
+    start(app, game, opts) {
+      opts = opts || {};
       const home = document.querySelector('.sky-home'), w = app.vw, h = app.vh;
+      const fromSky = opts.fromSky !== undefined ? !!opts.fromSky : !!home;
+      const lvlIdx = opts.levelIndex !== undefined ? opts.levelIndex : (app.levelIndex || 0);
+      const L = game.def || (TCB.LEVELS && TCB.LEVELS[lvlIdx]);
       const sz = clamp(Math.min(w, h) * 0.07, 34, 64);
-      game.draw(app.ctx, w, h, 0);                                       // lays out the level camera so we know where Toshi stands
-      const t = game.toshi, top = game.topPad || 54;
-      const land = { x: (t.x - game.cam.x) * game.scale, y: top + (t.y - game.cam.y) * game.scale };
-      const perch = this.perch(home, sz) || { x: w * 0.7, y: h * 0.7 };
-      // sparks from the menu: logo + planks
+      game.draw(app.ctx, w, h, 0);
+      let land = { x: w * 0.5, y: h * 0.52 };
+      if (window.ToshiThree && ToshiThree.projectToshi) {
+        const pt = ToshiThree.projectToshi(w, h);
+        if (pt) land = pt;
+      }
+      const perch = (fromSky && this.perch(home, sz)) || { x: w * 0.5, y: h * 0.24 };
       const parts = []; let n = 0;
-      const pc = home.querySelector('.plank.play').getBoundingClientRect(), pcx = pc.left + pc.width / 2, pcy = pc.top + pc.height / 2;
-      home.querySelectorAll('[data-spark]').forEach(el => {
-        const r = el.getBoundingClientRect(), cnt = clamp(Math.round(r.width * r.height / 45), 40, 320);
-        for (let i = 0; i < cnt; i++, n++) {
-          const x = r.left + hash(n * 1.7 + 1) * r.width, y = r.top + hash(n * 2.9 + 2) * r.height;
-          parts.push({ x, y, td: 0.14 + Math.hypot(x - pcx, y - pcy) / 2400 + hash(n * 0.7) * 0.06, h1: hash(n * 3.1 + 1), h2: hash(n * 5.7 + 2), h3: hash(n * 7.3 + 3), h4: hash(n * 11.9 + 4),
-            att: hash(n * 13.3) < 0.45, life: 0.9 + hash(n * 17.1) * 1.2 });
+      if (fromSky && home && home.querySelector('.plank.play')) {
+        const pc = this.toStageRect(home.querySelector('.plank.play')), pcx = pc.left + pc.width / 2, pcy = pc.top + pc.height / 2;
+        home.querySelectorAll('[data-spark]').forEach(el => {
+          const r = this.toStageRect(el), cnt = clamp(Math.round(r.width * r.height / 45), 40, 320);
+          for (let i = 0; i < cnt; i++, n++) {
+            const x = r.left + hash(n * 1.7 + 1) * r.width, y = r.top + hash(n * 2.9 + 2) * r.height;
+            parts.push({ x, y, td: 0.14 + Math.hypot(x - pcx, y - pcy) / 2400 + hash(n * 0.7) * 0.06, h1: hash(n * 3.1 + 1), h2: hash(n * 5.7 + 2), h3: hash(n * 7.3 + 3), h4: hash(n * 11.9 + 4),
+              att: hash(n * 13.3) < 0.45, life: 0.9 + hash(n * 17.1) * 1.2 });
+          }
+        });
+      } else {
+        // Golden sky-dive spark burst around the scout bee for Levels 2–5 / direct Vault dives
+        for (let i = 0; i < 90; i++, n++) {
+          const x = w * (0.28 + hash(n * 1.7 + 1) * 0.44), y = h * (0.14 + hash(n * 2.9 + 2) * 0.30);
+          parts.push({ x, y, td: 0.62 + hash(n * 0.7) * 0.25, h1: hash(n * 3.1 + 1), h2: hash(n * 5.7 + 2), h3: hash(n * 7.3 + 3), h4: hash(n * 11.9 + 4),
+            att: hash(n * 13.3) < 0.55, life: 0.8 + hash(n * 17.1) * 1.1 });
         }
-      });
-      TCB.UI.screen.classList.add('diving');
-      this.dive = { game, t0: null, perch, land, parts, skip: false };
+      }
+      // Populate per-level heist banner
+      const badge = document.getElementById('lic-badge');
+      const title = document.getElementById('lic-title');
+      const sub = document.getElementById('lic-sub');
+      if (badge) badge.textContent = 'VAULT 1-' + (lvlIdx + 1) + ' · SCOUT BEE DROP-IN';
+      if (title) title.textContent = L ? L.name : 'Vault Heist';
+      if (sub) sub.textContent = 'Crack the green vault · Escape back to START';
+      if (TCB.UI.screen) TCB.UI.screen.classList.add('diving');
+      this.dive = { game, levelIndex: lvlIdx, t0: null, skipTo: fromSky ? 0 : 0.62, perch, land, parts, skip: false };
     },
     finish(app) {
-      const scr = TCB.UI.screen; if (scr) { scr.style.opacity = ''; scr.style.pointerEvents = ''; }
+      const scr = TCB.UI.screen; if (scr) { scr.style.opacity = ''; scr.style.pointerEvents = ''; scr.classList.remove('diving'); }
+      const card = document.getElementById('level-intro-card');
+      if (card) card.classList.remove('show');
+      if (window.ToshiThree && ToshiThree.setDiveReveal) ToshiThree.setDiveReveal(1);
       this.dive = null;
       this.fctx.clearRect(0, 0, this.W, this.H);
       app.finishDive();
