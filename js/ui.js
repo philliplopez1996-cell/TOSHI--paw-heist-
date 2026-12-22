@@ -202,12 +202,10 @@ TCB.UI = {
   skyTitle() {
     const P = TCB.ASSET_PATHS, img = TCB.Art.images, v = TCB.v;
     let badge = '';
-    if (img.titleScreen) {                         // Toshi's round portrait, cropped from the title art (tap twice to visit toshithecat.com)
-      const IW = img.titleScreen.naturalWidth, IH = img.titleScreen.naturalHeight, [rx, ry, rw, rh] = this.TITLE_REGIONS.toshi;
-      badge = `<a class="toshi-link sh-badge" href="${this.TOSHI_SITE}" target="_blank" rel="noopener" aria-label="Toshi — visit toshithecat.com" style="background-image:url('${v(P.titleScreen)}');background-size:${IW / rw * 100}% auto;background-position:${rx / (IW - rw) * 100}% ${ry / (IH - rh) * 100}%"></a>
-        <div class="toshi-toast hidden" role="status">Leaving the game for toshithecat.com. Tap again to go.</div>`;
-    }
+    badge = `<a class="toshi-link sh-badge brand-emblem" href="${this.TOSHI_SITE}" target="_blank" rel="noopener" aria-label="Toshi — visit toshithecat.com" style="background-image:url('${v('assets/brand/toshi-emblem.png')}')"></a>
+      <div class="toshi-toast hidden" role="status">Leaving the game for toshithecat.com. Tap again to go.</div>`;
     this.show(`
+      <div class="toshi-brand-chip"><img src="${v('assets/brand/toshi-logotype-white.svg')}" alt="TOSHI"><span>· BASE CHAIN</span></div>
       <div class="sky-home">
         <img class="sh-logo" data-spark src="${v('assets/ui/intro/logo.png')}" alt="Toshi: Paw Heist — Top secret, Base chain">
         <div class="sh-planks">
@@ -569,7 +567,7 @@ TCB.UI = {
   hud(game, save, index) {
     const v = {
       level: `${this.levelCode(index)} ${TCB.LEVELS[index].name}`,
-      lives: `😼 ×${save.lives}`,
+      lives: `<img class="hud-toshi-ico" src="assets/brand/toshi-head-3q.png" alt="Toshi">×${save.lives}`,
       coins: `<i class="coin-ico"></i>${game.collected}/${game.coins.length}`,
       time: `⏱ ${this.fmt(game.clock)}`,
       smoke: game.smokes > 0 ? `💨 ×${game.smokes}` : '',

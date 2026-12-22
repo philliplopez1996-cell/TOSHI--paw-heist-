@@ -127,103 +127,123 @@ function buildToshi3D() {
   const bodyRoot = new THREE.Group();
   root.add(bodyRoot);
 
-  const mBlue    = new THREE.MeshStandardMaterial({ color: '#146eff', roughness: 0.48, metalness: 0.06 });
-  const mDeepBlu = new THREE.MeshStandardMaterial({ color: '#0b47b8', roughness: 0.55 });
-  const mLtBlue  = new THREE.MeshStandardMaterial({ color: '#8ad0ff', roughness: 0.5 });
-  const mWhite   = new THREE.MeshStandardMaterial({ color: '#f7fbff', roughness: 0.45 });
-  const mOrange  = new THREE.MeshStandardMaterial({ color: '#ff850a', roughness: 0.56 });
-  const mOrgDark = new THREE.MeshStandardMaterial({ color: '#d45f00', roughness: 0.62 });
-  const mDark    = new THREE.MeshStandardMaterial({ color: '#10182a', roughness: 0.42, metalness: 0.15 });
-  const mGold    = new THREE.MeshStandardMaterial({ color: '#ffcf3a', roughness: 0.25, metalness: 0.85 });
-  const mPink    = new THREE.MeshStandardMaterial({ color: '#ff7fa6', roughness: 0.35 });
-  const mGreen   = new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.5 });
+  // Exact Official Toshi 2026 Brand Kit palette (#0052FF, #060D19, #9BDDFF, #DCE6EF, #FD8308, #0BC95F)
+  const mBlue    = new THREE.MeshStandardMaterial({ color: '#0052FF', roughness: 0.42, metalness: 0.04, emissive: '#001858', emissiveIntensity: 0.35 });
+  const mSky     = new THREE.MeshStandardMaterial({ color: '#9BDDFF', roughness: 0.40, emissive: '#17527a', emissiveIntensity: 0.22 });
+  const mCloud   = new THREE.MeshStandardMaterial({ color: '#DCE6EF', roughness: 0.44, emissive: '#182433', emissiveIntensity: 0.14 });
+  const mWhite   = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
+  const mOrange  = new THREE.MeshStandardMaterial({ color: '#FD8308', roughness: 0.46, emissive: '#471e00', emissiveIntensity: 0.28 });
+  const mOrgDark = new THREE.MeshStandardMaterial({ color: '#D46200', roughness: 0.56 });
+  const mInk     = new THREE.MeshStandardMaterial({ color: '#060D19', roughness: 0.22, metalness: 0.14 });
+  const mGold    = new THREE.MeshStandardMaterial({ color: '#FFD23F', roughness: 0.25, metalness: 0.85 });
+  const mGreen   = new THREE.MeshStandardMaterial({ color: '#0BC95F', roughness: 0.42, emissive: '#04381a', emissiveIntensity: 0.22 });
 
-  // Layered orange heist jumpsuit torso + hood rim + belt + gold paw buckle
+  // Orange heist jumpsuit torso + emerald collar/drawstrings + belt + gold buckle
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.195, 0.25, 8, 16), mOrange);
   torso.position.y = 0.46; torso.castShadow = true; bodyRoot.add(torso);
 
-  const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.042, 8, 18), mOrgDark);
+  const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.042, 8, 18), mGreen);
   hoodRim.rotation.x = Math.PI / 2; hoodRim.position.y = 0.64; bodyRoot.add(hoodRim);
 
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.202, 0.065, 16), mDark);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.202, 0.065, 16), mInk);
   belt.position.y = 0.34; bodyRoot.add(belt);
   const buckle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 10), mGold);
   buckle.rotation.x = Math.PI / 2; buckle.position.set(0, 0.34, 0.198); bodyRoot.add(buckle);
 
-  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.03), mDark);
+  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.26, 0.028), mOrgDark);
   zip.position.set(0, 0.49, 0.185); bodyRoot.add(zip);
 
-  // Expressive Sculpted Blue Cat Head
+  // Official Toshi 3D Head: wide sculpted silhouette, 3 #9BDDFF forehead wedges, cheek stripes, swept tufts, half-lidded eyes
   const head = new THREE.Group();
-  head.position.y = 0.87;
+  head.position.y = 0.88;
   bodyRoot.add(head);
 
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 16), mBlue);
-  skull.scale.set(1.08, 0.96, 1.0); skull.castShadow = true; head.add(skull);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.265, 22, 18), mBlue);
+  skull.scale.set(1.12, 0.94, 1.0); skull.castShadow = true; head.add(skull);
 
-  // Cheek puffs + white face mask
-  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.185, 16, 14), mWhite);
-  muzzle.scale.set(1.16, 0.72, 0.84); muzzle.position.set(0, -0.068, 0.125); head.add(muzzle);
+  // Crisp #DCE6EF cloud-white lower muzzle & cheeks
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.195, 18, 14), mCloud);
+  muzzle.scale.set(1.22, 0.68, 0.86); muzzle.position.set(0, -0.078, 0.12); head.add(muzzle);
 
+  // 3 Official #9BDDFF Forehead Wedge Markings
+  const fMid = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.13, 4), mSky);
+  fMid.position.set(0, 0.165, 0.175); fMid.rotation.set(0.68, 0, Math.PI); fMid.scale.set(1, 1, 0.32); head.add(fMid);
   for (const s of [-1, 1]) {
-    // Cheek fur tuft
-    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.10, 5), mBlue);
-    tuft.position.set(s * 0.25, -0.04, 0.03); tuft.rotation.z = -s * 1.2; head.add(tuft);
-
-    // Pointy cat ear + inner ear
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.098, 0.22, 5), mBlue);
-    ear.position.set(s * 0.155, 0.225, 0.0); ear.rotation.z = -s * 0.26; ear.rotation.y = Math.PI / 4; ear.castShadow = true; head.add(ear);
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 5), mLtBlue);
-    inner.position.set(s * 0.155, 0.21, 0.04); inner.rotation.z = -s * 0.26; inner.rotation.y = Math.PI / 4; head.add(inner);
-
-    // Eyes + angled mischievous brow
-    const eyeBg = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), mWhite);
-    eyeBg.scale.set(0.95, 1.18, 0.55); eyeBg.position.set(s * 0.095, 0.032, 0.22); head.add(eyeBg);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), mDark);
-    pupil.scale.set(0.9, 1.12, 0.6); pupil.position.set(s * 0.095, 0.032, 0.244); head.add(pupil);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), mWhite);
-    glint.position.set(s * 0.095 + 0.015, 0.055, 0.262); head.add(glint);
-
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.022, 0.025), mDeepBlu);
-    brow.position.set(s * 0.095, 0.105, 0.225); brow.rotation.z = -s * 0.18; head.add(brow);
-
-    // 2 crisp whiskers per cheek
-    for (let w = 0; w < 2; w++) {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 0.14, 4), mDark);
-      wh.rotation.z = Math.PI / 2 + s * (w === 0 ? 0.1 : -0.14);
-      wh.position.set(s * 0.21, -0.055 - w * 0.032, 0.175);
-      head.add(wh);
-    }
+    const fSide = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.105, 4), mSky);
+    fSide.position.set(s * 0.062, 0.162, 0.166); fSide.rotation.set(0.68, 0, Math.PI - s * 0.36); fSide.scale.set(1, 1, 0.3); head.add(fSide);
   }
 
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), mPink);
-  nose.scale.set(1.2, 0.85, 0.8); nose.position.set(0, -0.02, 0.262); head.add(nose);
+  for (const s of [-1, 1]) {
+    // Upper blue cheek tuft + wide sweeping #DCE6EF lower cheek tufts
+    const tuftB = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.13, 5), mBlue);
+    tuftB.position.set(s * 0.275, -0.025, 0.025); tuftB.rotation.z = -s * 1.28; head.add(tuftB);
+    const tuftW = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.16, 5), mCloud);
+    tuftW.position.set(s * 0.275, -0.078, 0.045); tuftW.rotation.z = -s * 1.45; head.add(tuftW);
 
-  // Arms with dark wrist cuffs + blue paws
+    // 2 #9BDDFF cheek stripes per side
+    for (let cs = 0; cs < 2; cs++) {
+      const st = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.10, 4), mSky);
+      st.position.set(s * (0.245 + cs * 0.014), 0.025 - cs * 0.04, 0.075);
+      st.rotation.z = -s * (1.35 + cs * 0.15); st.scale.set(1, 1, 0.35); head.add(st);
+    }
+
+    // Large sculpted ears + #9BDDFF inner triangle
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.26, 5), mBlue);
+    ear.position.set(s * 0.168, 0.235, 0.0); ear.rotation.z = -s * 0.30; ear.rotation.y = Math.PI / 4; ear.castShadow = true; head.add(ear);
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.165, 5), mSky);
+    inner.position.set(s * 0.168, 0.22, 0.042); inner.rotation.z = -s * 0.30; inner.rotation.y = Math.PI / 4; head.add(inner);
+
+    // Official #9BDDFF angled eyebrows
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.028, 0.026), mSky);
+    brow.position.set(s * 0.098, 0.098, 0.228); brow.rotation.z = s * 0.14; head.add(brow);
+
+    // Iconic Toshi half-lidded confident eyes (#060D19 glossy pupil + crisp white specular + horizontal upper lid)
+    const eyeBg = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 12), mCloud);
+    eyeBg.scale.set(1.0, 1.05, 0.55); eyeBg.position.set(s * 0.098, 0.028, 0.218); head.add(eyeBg);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), mInk);
+    pupil.scale.set(0.96, 1.02, 0.55); pupil.position.set(s * 0.096, 0.025, 0.244); head.add(pupil);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), mWhite);
+    glint.position.set(s * 0.096 - 0.014, 0.040, 0.264); head.add(glint);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.032, 0.046), mBlue);
+    lid.position.set(s * 0.098, 0.066, 0.232); lid.rotation.z = s * 0.05; head.add(lid);
+    const lash = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.010, 0.050), mInk);
+    lash.position.set(s * 0.098, 0.050, 0.236); lash.rotation.z = s * 0.05; head.add(lash);
+  }
+
+  // Crisp #060D19 triangular cat nose + subtle cat smirk
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.024, 3), mInk);
+  nose.rotation.x = Math.PI; nose.position.set(0, -0.045, 0.275); head.add(nose);
+  for (const s of [-1, 1]) {
+    const sm = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.005, 5, 10, Math.PI), mInk);
+    sm.rotation.z = Math.PI; sm.position.set(s * 0.020, -0.082, 0.265); head.add(sm);
+  }
+
+  // Arms: #FD8308 orange sleeves + #0BC95F emerald cuffs + #DCE6EF cloud mitts
   const makeArm = (side) => {
     const piv = new THREE.Group(); piv.position.set(side * 0.235, 0.58, 0);
     const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.16, 6, 10), mOrange); sleeve.position.y = -0.10; sleeve.castShadow = true;
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.035, 10), mDark); cuff.position.y = -0.18;
-    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 10), mBlue); paw.position.y = -0.23;
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.036, 10), mGreen); cuff.position.y = -0.18;
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 10), mCloud); paw.position.y = -0.23;
     piv.add(sleeve, cuff, paw); bodyRoot.add(piv); return piv;
   };
   const armL = makeArm(-1), armR = makeArm(1);
 
-  // Legs + Green Heist Sneakers with white toe caps & soles
+  // Legs + Phill's signature #0BC95F Green Heist Sneakers with crisp white stripe, toe caps & soles
   const makeLeg = (side) => {
     const piv = new THREE.Group(); piv.position.set(side * 0.10, 0.26, 0);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.14, 6, 10), mOrange); leg.position.y = -0.10; leg.castShadow = true;
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.09, 0.21), mGreen); shoe.position.set(0, -0.21, 0.04); shoe.castShadow = true;
-    const toe  = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), mWhite); toe.scale.set(1.0, 0.65, 0.7); toe.position.set(0, -0.22, 0.135);
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.22), mWhite); sole.position.set(0, -0.248, 0.042);
-    piv.add(leg, shoe, toe, sole); bodyRoot.add(piv); return piv;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.02, 0.14), mCloud); stripe.position.set(0, -0.20, 0.045);
+    const toe  = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), mCloud); toe.scale.set(1.0, 0.65, 0.7); toe.position.set(0, -0.22, 0.135);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.22), mCloud); sole.position.set(0, -0.248, 0.042);
+    piv.add(leg, shoe, stripe, toe, sole); bodyRoot.add(piv); return piv;
   };
   const legL = makeLeg(-1), legR = makeLeg(1);
 
-  // Smooth 5-segment curved striped tail
+  // Smooth 5-segment curved #0052FF / #9BDDFF striped tail
   const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.30, -0.18);
   for (let i = 0; i < 5; i++) {
-    const seg = new THREE.Mesh(new THREE.SphereGeometry(0.056 - i * 0.005, 10, 10), i % 2 === 0 ? mBlue : mLtBlue);
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(0.056 - i * 0.005, 10, 10), i % 2 === 0 ? mBlue : mSky);
     seg.position.set(0, Math.pow(i, 1.35) * 0.048, -i * 0.075);
     tailPivot.add(seg);
   }
