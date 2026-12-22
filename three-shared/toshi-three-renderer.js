@@ -8,6 +8,7 @@
    - 3D Scout-Bee & Vault Drop-In Intro on ALL 5 LEVELS + smooth Victory Orbit & Confetti
    ========================================================================= */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -125,6 +126,8 @@ function makeStarTex() {
 function buildToshi3D() {
   const root = new THREE.Group();
   const bodyRoot = new THREE.Group();
+  const fallback = new THREE.Group();
+  bodyRoot.add(fallback);
   root.add(bodyRoot);
 
   // Exact Official Toshi 2026 Brand Kit palette (#0052FF, #060D19, #9BDDFF, #DCE6EF, #FD8308, #0BC95F)
@@ -140,23 +143,23 @@ function buildToshi3D() {
 
   // Orange heist jumpsuit torso + emerald collar/drawstrings + belt + gold buckle
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.195, 0.25, 8, 16), mOrange);
-  torso.position.y = 0.46; torso.castShadow = true; bodyRoot.add(torso);
+  torso.position.y = 0.46; torso.castShadow = true; fallback.add(torso);
 
   const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.042, 8, 18), mGreen);
-  hoodRim.rotation.x = Math.PI / 2; hoodRim.position.y = 0.64; bodyRoot.add(hoodRim);
+  hoodRim.rotation.x = Math.PI / 2; hoodRim.position.y = 0.64; fallback.add(hoodRim);
 
   const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.202, 0.065, 16), mInk);
-  belt.position.y = 0.34; bodyRoot.add(belt);
+  belt.position.y = 0.34; fallback.add(belt);
   const buckle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 10), mGold);
-  buckle.rotation.x = Math.PI / 2; buckle.position.set(0, 0.34, 0.198); bodyRoot.add(buckle);
+  buckle.rotation.x = Math.PI / 2; buckle.position.set(0, 0.34, 0.198); fallback.add(buckle);
 
   const zip = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.26, 0.028), mOrgDark);
-  zip.position.set(0, 0.49, 0.185); bodyRoot.add(zip);
+  zip.position.set(0, 0.49, 0.185); fallback.add(zip);
 
   // Official Toshi 3D Head: wide sculpted silhouette, 3 #9BDDFF forehead wedges, cheek stripes, swept tufts, half-lidded eyes
   const head = new THREE.Group();
   head.position.y = 0.88;
-  bodyRoot.add(head);
+  fallback.add(head);
 
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.265, 22, 18), mBlue);
   skull.scale.set(1.12, 0.94, 1.0); skull.castShadow = true; head.add(skull);
@@ -224,7 +227,7 @@ function buildToshi3D() {
     const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.16, 6, 10), mOrange); sleeve.position.y = -0.10; sleeve.castShadow = true;
     const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.036, 10), mGreen); cuff.position.y = -0.18;
     const paw = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 10), mCloud); paw.position.y = -0.23;
-    piv.add(sleeve, cuff, paw); bodyRoot.add(piv); return piv;
+    piv.add(sleeve, cuff, paw); fallback.add(piv); return piv;
   };
   const armL = makeArm(-1), armR = makeArm(1);
 
@@ -236,7 +239,7 @@ function buildToshi3D() {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.02, 0.14), mCloud); stripe.position.set(0, -0.20, 0.045);
     const toe  = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), mCloud); toe.scale.set(1.0, 0.65, 0.7); toe.position.set(0, -0.22, 0.135);
     const sole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.22), mCloud); sole.position.set(0, -0.248, 0.042);
-    piv.add(leg, shoe, stripe, toe, sole); bodyRoot.add(piv); return piv;
+    piv.add(leg, shoe, stripe, toe, sole); fallback.add(piv); return piv;
   };
   const legL = makeLeg(-1), legR = makeLeg(1);
 
@@ -247,9 +250,78 @@ function buildToshi3D() {
     seg.position.set(0, Math.pow(i, 1.35) * 0.048, -i * 0.075);
     tailPivot.add(seg);
   }
-  bodyRoot.add(tailPivot);
+  fallback.add(tailPivot);
 
-  return { root, bodyRoot, head, armL, armR, legL, legR, tailPivot };
+  const out = { root, bodyRoot, head, armL, armR, legL, legR, tailPivot, glbRig: null };
+  const glbHolder = new THREE.Group();
+  bodyRoot.add(glbHolder);
+  new GLTFLoader().load('assets/brand/toshi-3d.glb', (gltf) => {
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const sz = box.getSize(new THREE.Vector3());
+    const targetH = 1.24;
+    const sc = sz.y > 0.01 ? targetH / sz.y : 0.32;
+    model.scale.setScalar(sc);
+    model.position.y = -box.min.y * sc;
+    const bones = {};
+    const tailBones = [];
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+      }
+      if (o.isBone) {
+        const key = o.name.replace(/\./g, '');
+        bones[key] = o;
+        o.userData.restQ = o.quaternion.clone();
+        if (/^DEF-tail/i.test(key)) tailBones.push(o);
+      }
+    });
+    tailBones.sort((a, b) => a.name.localeCompare(b.name));
+    glbHolder.add(model);
+    fallback.visible = false;
+    const qTmp = new THREE.Quaternion();
+    const eTmp = new THREE.Euler(0, 0, 0, 'XYZ');
+    const rotBone = (b, rx, ry, rz) => {
+      if (!b || !b.userData.restQ) return;
+      eTmp.set(rx, ry, rz);
+      qTmp.setFromEuler(eTmp);
+      b.quaternion.copy(b.userData.restQ).multiply(qTmp);
+    };
+    out.glbRig = {
+      update(a, moving, carrying, won) {
+        const cyc = a * 13;
+        const amp = moving ? 0.65 : 0;
+        const sL = moving ? Math.sin(cyc) : 0;
+        const sR = moving ? Math.sin(cyc + Math.PI) : 0;
+        rotBone(bones['DEF-spine'], moving ? 0.08 : 0, 0, 0);
+        rotBone(bones['DEF-spine003'], 0, 0, Math.sin(a * 2.4) * 0.04);
+        rotBone(bones['DEF-thighL'], won ? 0 : sL * amp, 0, 0);
+        rotBone(bones['DEF-thighR'], won ? 0 : sR * amp, 0, 0);
+        rotBone(bones['DEF-shinL'], moving && !won ? Math.max(0, -sL) * amp * 0.7 : 0, 0, 0);
+        rotBone(bones['DEF-shinR'], moving && !won ? Math.max(0, -sR) * amp * 0.7 : 0, 0, 0);
+        if (won) {
+          rotBone(bones['DEF-upper_armL'], -1.6, 0, 0.35);
+          rotBone(bones['DEF-upper_armR'], -1.6, 0, -0.35);
+        } else if (carrying) {
+          rotBone(bones['DEF-upper_armL'], -1.25, 0, 0.15);
+          rotBone(bones['DEF-upper_armR'], -1.25, 0, -0.15);
+        } else {
+          rotBone(bones['DEF-upper_armL'], -sL * amp * 0.62, 0, 0.22);
+          rotBone(bones['DEF-upper_armR'], -sR * amp * 0.62, 0, -0.22);
+        }
+        const swFreq = moving ? 8.5 : 3.6;
+        const swAmp = moving ? 0.22 : 0.14;
+        tailBones.forEach((tb, idx) => {
+          const lift = idx === 0 ? 0.38 : (idx < 4 ? 0.24 : 0.10);
+          const wave = Math.sin(a * swFreq - idx * 0.45) * swAmp;
+          rotBone(tb, lift, wave, 0);
+        });
+      }
+    };
+  }, undefined, (err) => { console.warn('Toshi GLB fallback active:', err); });
+  return out;
 }
 
 function buildBear3D(isBoss = false) {
@@ -1283,6 +1355,7 @@ export class ToshiThreeRenderer {
       }
       m.tailPivot.rotation.y = Math.sin(a * (t.moving ? 9 : 4)) * 0.44;
       m.head.rotation.z = Math.sin(a * 2.4) * 0.04;
+      if (m.glbRig) m.glbRig.update(a, t.moving, !!game.carrying, game.state === 'won');
     }
 
     // 10. Prompts, Hide Highlight & Throw Arc
