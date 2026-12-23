@@ -281,43 +281,164 @@ function buildToshi3D() {
     tailBones.sort((a, b) => a.name.localeCompare(b.name));
     glbHolder.add(model);
     fallback.visible = false;
-    const qTmp = new THREE.Quaternion();
-    const eTmp = new THREE.Euler(0, 0, 0, 'XYZ');
-    const rotBone = (b, rx, ry, rz) => {
-      if (!b || !b.userData.restQ) return;
-      eTmp.set(rx, ry, rz);
-      qTmp.setFromEuler(eTmp);
-      b.quaternion.copy(b.userData.restQ).multiply(qTmp);
+
+    // ---- Detached bones: in the official rig the palm / finger bones (and the ears) are NOT children of the
+    // hand (or head) - they hang straight off the armature root. ~72% of each hand mesh is weighted to them,
+    // so rotating the arm bones alone left the visible paws frozen in place. Re-pose them every frame with the
+    // same world-space motion their driver bone (hand / head) received since the rest pose.
+    model.updateMatrixWorld(true);
+    for (const k in bones) { bones[k].userData.restP = bones[k].position.clone(); bones[k].userData.restW = bones[k].matrixWorld.clone(); bones[k].userData.restS = bones[k].scale.clone(); }
+    const FOLLOW = {
+      'DEF-handL': ['DEF-palm02L', 'DEF-palm03L', 'DEF-palm04L', 'DEF-f_index01L', 'DEF-f_middle01L', 'DEF-f_pinky01L', 'DEF-f_thumb01L'],
+      'DEF-handR': ['DEF-palm02R', 'DEF-palm03R', 'DEF-palm04R', 'DEF-f_index01R', 'DEF-f_middle01R', 'DEF-f_pinky01R', 'DEF-f_thumb01R'],
+      'DEF-head': ['DEF-ear_01L', 'DEF-ear_01R'],
     };
-    out.glbRig = {
-      update(a, moving, carrying, won) {
-        const cyc = a * 13;
-        const amp = moving ? 0.65 : 0;
-        const sL = moving ? Math.sin(cyc) : 0;
-        const sR = moving ? Math.sin(cyc + Math.PI) : 0;
-        rotBone(bones['DEF-spine'], moving ? 0.08 : 0, 0, 0);
-        rotBone(bones['DEF-spine003'], 0, 0, Math.sin(a * 2.4) * 0.04);
-        rotBone(bones['DEF-thighL'], won ? 0 : sL * amp, 0, 0);
-        rotBone(bones['DEF-thighR'], won ? 0 : sR * amp, 0, 0);
-        rotBone(bones['DEF-shinL'], moving && !won ? Math.max(0, -sL) * amp * 0.7 : 0, 0, 0);
-        rotBone(bones['DEF-shinR'], moving && !won ? Math.max(0, -sR) * amp * 0.7 : 0, 0, 0);
-        if (won) {
-          rotBone(bones['DEF-upper_armL'], -1.6, 0, 0.35);
-          rotBone(bones['DEF-upper_armR'], -1.6, 0, -0.35);
-        } else if (carrying) {
-          rotBone(bones['DEF-upper_armL'], -1.25, 0, 0.15);
-          rotBone(bones['DEF-upper_armR'], -1.25, 0, -0.15);
-        } else {
-          rotBone(bones['DEF-upper_armL'], -sL * amp * 0.62, 0, 0.22);
-          rotBone(bones['DEF-upper_armR'], -sR * amp * 0.62, 0, -0.22);
+    const _fd = new THREE.Matrix4(), _fw = new THREE.Matrix4(), _fp = new THREE.Matrix4();
+    const _fpos = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fs = new THREE.Vector3();
+    const followDetached = () => {
+      model.updateMatrixWorld(true);
+      for (const drv in FOLLOW) {
+        const d = bones[drv];
+        if (!d || !d.userData.restW) continue;
+        _fd.copy(d.matrixWorld).multiply(_fw.copy(d.userData.restW).invert());
+        for (const nm of FOLLOW[drv]) {
+          const b = bones[nm];
+          if (!b || !b.userData.restW) continue;
+          _fw.copy(_fd).multiply(b.userData.restW);
+          _fp.copy(b.parent.matrixWorld).invert();
+          _fw.premultiply(_fp);
+          _fw.decompose(_fpos, _fq, _fs);
+          b.position.copy(_fpos); b.quaternion.copy(_fq); b.scale.copy(_fs);
+          b.updateMatrixWorld(true);
         }
-        const swFreq = moving ? 8.5 : 3.6;
-        const swAmp = moving ? 0.22 : 0.14;
-        tailBones.forEach((tb, idx) => {
-          const lift = idx === 0 ? 0.38 : (idx < 4 ? 0.24 : 0.10);
-          const wave = Math.sin(a * swFreq - idx * 0.45) * swAmp;
-          rotBone(tb, lift, wave, 0);
-        });
+      }
+    };
+
+    // ---- Natural skeletal walk controller (character-space axes, verified on the official rig) ----
+    // Rig facts (measured): character forward = +Z, lateral = X. Rotating upper-arm / thigh about
+    // character +X swings the hand / foot BACKWARD; negative swings FORWARD. Bone names lose dots in GLTFLoader.
+    const AX_X = new THREE.Vector3(1, 0, 0), AX_Y = new THREE.Vector3(0, 1, 0), AX_Z = new THREE.Vector3(0, 0, 1);
+    const _rootQ = new THREE.Quaternion(), _pw = new THREE.Quaternion(), _R = new THREE.Quaternion(), _axW = new THREE.Vector3();
+    const swing = (b, axis, ang) => {
+      if (!b || !b.userData.restQ || Math.abs(ang) < 1e-5) return;
+      b.parent.updateWorldMatrix(true, false);
+      model.getWorldQuaternion(_rootQ);
+      _axW.copy(axis).applyQuaternion(_rootQ).normalize();
+      _R.setFromAxisAngle(_axW, ang);
+      b.parent.getWorldQuaternion(_pw);
+      const local = _pw.clone().invert().multiply(_R).multiply(_pw);
+      b.quaternion.multiply(local);   // bones start each frame from rest; compose several axes in order
+    };
+    const resetAll = () => { for (const k in bones) { const b = bones[k]; if (!b.userData.restQ) continue; b.quaternion.copy(b.userData.restQ); if (b.userData.restP) { b.position.copy(b.userData.restP); b.scale.copy(b.userData.restS); } } };
+    const B = (n) => bones[n];
+    const tailLocal = (tb, rx, ry) => { if (!tb) return; const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)); tb.quaternion.copy(tb.userData.restQ).multiply(q); };
+    /**
+     * o = { t, phase, move (0..1 smoothed), sneak (0..1), carry, won }
+     * phase advances with the stride; move blends idle <-> walk.
+     */
+    const animateRig = (o) => {
+      const t = o.t, ph = o.phase, mv = o.move, sk = o.sneak || 0;
+      const s = Math.sin(ph);                 // s > 0 : LEFT leg forward, RIGHT leg back
+      resetAll();
+      model.updateMatrixWorld(true);
+
+      // --- torso: forward lean, counter-twist against the legs, breathing ---
+      const breathe = Math.sin(t * 2.1);
+      const lean = 0.05 * mv + 0.26 * sk + (o.carry ? 0.06 : 0);
+      swing(B('DEF-spine'), AX_X, lean * 0.55 + breathe * 0.012 * (1 - mv));
+      swing(B('DEF-spine001'), AX_X, lean * 0.45 + breathe * 0.014 * (1 - mv));
+      swing(B('DEF-spine001'), AX_Y, -s * 0.10 * mv);          // chest twists opposite the hips
+      swing(B('DEF-spine002'), AX_Y, -s * 0.06 * mv);
+      swing(B('DEF-spine002'), AX_Z, Math.sin(ph) * 0.025 * mv);
+      // head stabilizes: counters lean, gentle bob with each step, idle look-around
+      const headBob = -Math.cos(ph * 2) * 0.035 * mv;
+      swing(B('DEF-neck'), AX_X, -lean * 0.6 + headBob * 0.5 - 0.05 * sk);
+      swing(B('DEF-head'), AX_X, headBob);
+      swing(B('DEF-head'), AX_Y, Math.sin(t * 0.7) * 0.10 * (1 - mv) + s * 0.04 * mv);
+      swing(B('DEF-spine003'), AX_X, -lean * 0.5 + headBob);    // face cards (eyes/nose/mouth) ride spine.003
+      swing(B('DEF-spine003'), AX_Y, Math.sin(t * 0.7) * 0.08 * (1 - mv));
+      // ears: bounce on each footfall, occasional idle twitch
+      const earB = Math.sin(ph * 2 - 0.9) * 0.07 * mv + Math.sin(t * 1.6) * 0.02;
+      const twitch = Math.pow(Math.max(0, Math.sin(t * 0.9)), 24) * 0.18;
+      model.updateMatrixWorld(true);
+
+      // --- legs: thigh stride, knee bend on the back swing / sneak crouch, foot keeps level ---
+      const legAmp = (0.52 - 0.14 * sk) * mv;
+      const thighL = -s * legAmp, thighR = s * legAmp;          // negative X = forward
+      const backL = Math.max(0, -s) * mv, backR = Math.max(0, s) * mv;
+      swing(B('DEF-thighL'), AX_X, thighL - 0.42 * sk);
+      swing(B('DEF-thighR'), AX_X, thighR - 0.42 * sk);
+      model.updateMatrixWorld(true);
+      const kneeL = 0.12 * mv + 0.62 * backL + 0.75 * sk, kneeR = 0.12 * mv + 0.62 * backR + 0.75 * sk;
+      swing(B('DEF-shinL'), AX_X, kneeL);
+      swing(B('DEF-shinR'), AX_X, kneeR);
+      model.updateMatrixWorld(true);
+      swing(B('DEF-footL'), AX_X, -(thighL - 0.42 * sk) - kneeL * 0.8);
+      swing(B('DEF-footR'), AX_X, -(thighR - 0.42 * sk) - kneeR * 0.8);
+
+      // --- arms: opposite the legs, elbows, wrists with follow-through ---
+      // left arm forward when s < 0 (right leg forward): swing angle about +X positive = backward => left arm angle = +s*amp
+      const armAmp = (0.62 - 0.22 * sk) * mv;
+      const idleSway = Math.sin(t * 2.1 + 0.6) * 0.035 * (1 - mv);
+      let armL = s * armAmp + idleSway, armR = -s * armAmp + idleSway;
+      let elbowBase = 0.22 + 0.10 * mv + 0.55 * sk;             // relaxed bend, more when sneaking
+      if (o.won) { armL = -2.3; armR = -2.3; elbowBase = 0.35; }
+      else if (o.carry) { armL = -1.15 + s * armAmp * 0.25; armR = -1.15 - s * armAmp * 0.25; elbowBase = 0.55; }
+      else {
+        // relaxed arms hang slightly forward of the body line, out from the torso
+        armL -= 0.06; armR -= 0.06;
+      }
+      swing(B('DEF-upper_armL'), AX_X, armL);
+      swing(B('DEF-upper_armR'), AX_X, armR);
+      swing(B('DEF-shoulderL'), AX_X, armL * 0.18);
+      swing(B('DEF-shoulderR'), AX_X, armR * 0.18);
+      model.updateMatrixWorld(true);
+      // elbow flexes more when the arm swings forward (negative angle = forward)
+      const fwdL = Math.max(0, -armL), fwdR = Math.max(0, -armR);
+      const elbowL = elbowBase + fwdL * (o.won || o.carry ? 0.2 : 0.55), elbowR = elbowBase + fwdR * (o.won || o.carry ? 0.2 : 0.55);
+      swing(B('DEF-forearmL'), AX_X, -elbowL);
+      swing(B('DEF-forearmR'), AX_X, -elbowR);
+      model.updateMatrixWorld(true);
+      // wrist follow-through: slight lag behind the forearm, small curl
+      const lag = 0.55;
+      const sLag = Math.sin(ph - lag);
+      const wristL = (o.won || o.carry) ? -0.15 : sLag * 0.14 * mv + Math.sin(t * 2.1 + 1.2) * 0.03 * (1 - mv);
+      const wristR = (o.won || o.carry) ? -0.15 : -sLag * 0.14 * mv + Math.sin(t * 2.1 + 1.2) * 0.03 * (1 - mv);
+      swing(B('DEF-handL'), AX_X, wristL - 0.08);
+      swing(B('DEF-handR'), AX_X, wristR - 0.08);
+      // fingers relax/curl subtly with the swing
+      followDetached();   // paws ride with the hands (detached palm/finger bones), ears ride with the head
+      for (const f of ['DEF-f_index01L','DEF-f_middle01L','DEF-f_pinky01L']) swing(B(f), AX_X, 0.10 + fwdL * 0.12);
+      for (const f of ['DEF-f_index01R','DEF-f_middle01R','DEF-f_pinky01R']) swing(B(f), AX_X, 0.10 + fwdR * 0.12);
+      // ear bounce / twitch applied on top of the head-follow pose
+      swing(B('DEF-ear_01L'), AX_X, earB + twitch); swing(B('DEF-ear_02L'), AX_X, earB * 0.6 + twitch * 0.5);
+      swing(B('DEF-ear_01R'), AX_X, earB); swing(B('DEF-ear_02R'), AX_X, earB * 0.6);
+
+      // --- tail: lifted into the lively S-curve, sways side to side with a travelling wave ---
+      const swFreq = 2.6 + 4.2 * mv, swAmp = 0.12 + 0.10 * mv;
+      tailBones.forEach((tb, idx) => {
+        const lift = idx === 0 ? 0.38 : (idx < 4 ? 0.24 : 0.10);
+        const wave = Math.sin(t * swFreq - idx * 0.45) * swAmp * (0.6 + idx * 0.12);
+        tailLocal(tb, lift - 0.06 * sk, wave);
+      });
+
+      // --- whole-body bob: two bobs per stride (lowest at foot contact), breathing at idle, lowered when sneaking ---
+      const bob = mv * Math.abs(Math.sin(ph)) * (0.05 - 0.02 * sk) + (1 - mv) * (breathe * 0.006 + 0.006);
+      glbHolder.position.y = bob - 0.10 * sk;
+    };
+
+    const blend = { move: 0, phase: 0, last: null };
+    const blend2 = { sneak: 0 };
+    out.glbRig = {
+      bones,
+      update(a, moving, carrying, won, sneaking) {
+        const dt = blend.last === null ? 1 / 60 : Math.min(0.1, Math.max(0, a - blend.last));
+        blend.last = a;
+        const k = 1 - Math.pow(0.0005, Math.max(dt, 1 / 240));
+        blend.move += ((moving ? 1 : 0) - blend.move) * k;
+        blend2.sneak += ((sneaking ? 1 : 0) - blend2.sneak) * k;
+        blend.phase += dt * (moving ? (blend2.sneak > 0.5 ? 9 : 13) : 0);
+        animateRig({ t: a, phase: blend.phase, move: blend.move, sneak: blend2.sneak, carry: !!carrying, won: !!won });
       }
     };
   }, undefined, (err) => { console.warn('Toshi GLB fallback active:', err); });
@@ -1355,7 +1476,7 @@ export class ToshiThreeRenderer {
       }
       m.tailPivot.rotation.y = Math.sin(a * (t.moving ? 9 : 4)) * 0.44;
       m.head.rotation.z = Math.sin(a * 2.4) * 0.04;
-      if (m.glbRig) m.glbRig.update(a, t.moving, !!game.carrying, game.state === 'won');
+      if (m.glbRig) m.glbRig.update(a, t.moving, !!game.carrying, game.state === 'won', !!t.moving && !t.running);   // Shift / light stick = sneak
     }
 
     // 10. Prompts, Hide Highlight & Throw Arc
