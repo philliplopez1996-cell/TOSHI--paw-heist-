@@ -49,7 +49,17 @@
     };
     (function () {
       var shown = 0;
+      // If the device or browser can't draw 3D, show a plain note instead of a raw error.
+      function noGL() {
+        if (document.getElementById('nogl-box')) return;
+        var b = document.createElement('div'); b.id = 'nogl-box';
+        b.style.cssText = 'position:fixed;left:16px;right:16px;bottom:24px;z-index:99;background:#0F1627;color:#fff;border:2px solid #FFC933;border-radius:14px;padding:14px 16px;font:600 15px/1.45 system-ui,sans-serif;text-align:center';
+        b.textContent = 'Toshi: Paw Heist needs 3D graphics, and this browser has them turned off. Try Chrome or Safari, or turn on hardware acceleration in your browser settings.';
+        (document.body || document.documentElement).appendChild(b);
+        var t = document.getElementById('boot-label'); if (t) t.textContent = 'Can\u2019t start the game';
+      }
       function report(msg) {
+        if (/webgl/i.test(String(msg))) { noGL(); return; }
         if (shown++ > 4) return;
         var box = document.getElementById('err-box');
         if (!box) {
